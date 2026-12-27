@@ -26,6 +26,8 @@ The app isn't signed, so a copy downloaded through a web browser shows a securit
 
 **Together on one Wi-Fi:** one person presses **Play with others**, picks **Just us** or **Us and computer players**, then **Start a game here**. Everyone else sees that game in their own app, or opens the address on the host's screen in Chrome, Edge or Safari on a computer.
 
+**Maps:** The Warehouse and The Street. Pick one on the title screen, or **Random** for a different one every round.
+
 **Online:** the code is ready but needs a server running somewhere first, see `server/README.md`. Its address goes in `game/online.json`. Until then the app offers practice and same Wi-Fi games.
 
 **Keys:** WASD to move, Shift to run, Alt for quiet steps, C to crouch, **hold C** to crawl, **C while running** to slide, **Space** to jump, vault, climb up or take a ladder, V to dodge, hold X to look behind, Q and R to lean, Tab for the player list. **Tap E** to open or shut a door, locker or lid. **Hold E** to hide inside. Whatever is opened stays open until someone shuts it. **Walk into** a crate, barrel or cart to push it. Every key can be changed under **Controls**.
@@ -36,7 +38,7 @@ The app isn't signed, so a copy downloaded through a web browser shows a securit
 
 | Folder | What it holds |
 |---|---|
-| `game` | The whole game. `js/game/sim.js` has the rules, `map.js` the warehouse, `match.js` the host of a shared game. |
+| `game` | The whole game. `js/game/sim.js` has the rules, `map.js` the warehouse, `street.js` the street, `maps.js` the list of maps, `match.js` the host of a shared game. |
 | `app` | The desktop app: window, network meeting point, updater. |
 | `server` | The internet server: accounts, public games and private games with a code. |
 | `tools` | Scripts for releases and builds. |

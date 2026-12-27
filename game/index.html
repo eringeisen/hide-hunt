@@ -71,6 +71,8 @@ button:focus-visible{outline:2px solid var(--hunt);outline-offset:4px}
 @media(max-aspect-ratio:1/1){#shade::after{background:linear-gradient(to top,rgba(8,9,8,.93) 50%,rgba(8,9,8,.8) 70%,transparent 96%)!important}}
 #form small,#form-note{color:#c9c5b6}
 h4{margin:14px 0 8px;font:600 21px BarlowC,"Arial Narrow",sans-serif;color:var(--bone)}#net-part .main{width:100%}#net-part p{margin:0 0 8px;color:#c9c5b6}.join{display:flex;gap:10px;align-items:end}.join label{flex:1}.join button{min-height:46px;padding:0 20px;border:1px solid rgba(220,215,201,.5);font-weight:600}#net-code{text-transform:uppercase;letter-spacing:.12em}#lan-games{margin:14px 0 10px;display:grid;gap:6px}#lan-games p{margin:0;color:#c9c5b6}#lan-games button{width:100%;min-height:52px;text-align:left;padding:0 16px;background:rgba(72,93,59,.6);border:1px solid #7f9c66;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:12px}#lan-games button:hover{background:rgba(88,114,72,.8)}#lan-games small{font-size:17px;font-weight:500}#lan-go{width:100%}#lan summary{cursor:pointer;padding:12px 0 4px;color:#c9c5b6}#lan-join{text-decoration:underline;text-underline-offset:5px;padding:0}#lan-msg{margin:6px 0 0;color:#f09a7d;min-height:1.4em}
+.mappick{border:0;padding:0;margin:0 0 12px;display:flex;flex-wrap:wrap;gap:6px}.mappick[hidden]{display:none}.mappick legend{padding:0;margin-bottom:6px;font-weight:600;float:left;width:100%}.mappick label{display:block;margin:0;position:relative;cursor:pointer}.mappick input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;opacity:0;cursor:pointer}.mappick span{display:block;padding:7px 14px;margin:0;border:1px solid rgba(220,215,201,.35);background:rgba(8,9,8,.5);color:var(--bone)}.mappick input:checked+span{border-color:var(--hunt);background:rgba(197,163,43,.2)}.mappick input:hover+span{border-color:rgba(220,215,201,.7)}.mappick input:focus-visible+span{outline:2px solid var(--bone);outline-offset:2px}
+#enter .mappick{flex-basis:100%;width:100%;justify-content:flex-end}#enter .mappick legend{text-align:right}
 #lan-who{border:0;padding:0;margin:0 0 14px;display:grid;gap:6px}#lan-who[hidden]{display:none}#lan-who legend{padding:0;margin-bottom:6px;font-weight:600}#lan-who label{display:flex;gap:12px;align-items:center;margin:0;padding:9px 14px;border:1px solid rgba(220,215,201,.3);background:rgba(8,9,8,.5);cursor:pointer}#lan-who label:hover{border-color:rgba(220,215,201,.6)}#lan-who label:has(:checked){border-color:var(--hunt);background:rgba(197,163,43,.13)}#lan-who label:has(:focus-visible){outline:2px solid var(--bone);outline-offset:2px}#lan-who input{appearance:none;flex:none;width:18px;height:18px;min-height:0;margin:0;padding:0;border:2px solid #c9c5b6;border-radius:50%;background:none;outline:0}#lan-who input:checked{border-color:var(--hunt);box-shadow:inset 0 0 0 3px #11120f;background:var(--hunt)}#lan-who label span{display:block;margin:0}#lan-who small{display:block;margin:2px 0 0;color:#c9c5b6}
 #form,#lan{width:min(460px,100%);margin-top:clamp(14px,2.6vh,28px);animation:rise .6s both}
 h1,h2{transition:font-size .6s cubic-bezier(.2,.8,.2,1)}
@@ -117,6 +119,7 @@ em{display:block;font-style:normal;font-size:16px;color:#f09a7d}em:empty{display
     <div id="wifi-part"><h4 id="wifi-head" hidden>On this Wi-Fi</h4>
     <label for="lan-name"><span>Player name <small>Other players see this</small></span><input id="lan-name" autocomplete="off" maxlength="16" spellcheck="false" autocapitalize="off" aria-describedby="lan-msg"></label>
     <div id="lan-games"></div>
+    <fieldset class="mappick" id="map-lan"></fieldset>
     <fieldset id="lan-who"><legend>Who plays in your game</legend>
       <label><input type="radio" name="lan-who" value="mix" checked><span>Us and computer players<small>They fill the empty spots, so it’s always eight</small></span></label>
       <label><input type="radio" name="lan-who" value="us"><span>Just us<small>Only people who join. Needs at least two</small></span></label></fieldset>
@@ -129,6 +132,7 @@ em{display:block;font-style:normal;font-size:16px;color:#f09a7d}em:empty{display
     <p id="tip"></p>
     <div id="state"><span id="status" role="status">Initializing environment...</span><span id="pct">0%</span><button id="retry" hidden>Try again</button></div>
     <div id="enter">
+      <fieldset class="mappick" id="map-home"></fieldset>
       <button id="do-alone" hidden>Practice alone</button>
       <button id="do-lan" hidden>Play with others</button>
       <div id="enter-new"><button id="do-login">Log in</button><button id="do-join" class="main">Join the game</button></div>

@@ -1,25 +1,30 @@
 // One player's view of a game: controls, screen text, camera, and what they hear.
-import{Game,RULES,SPOTS,ray}from'./sim.js';
+import{Game,RULES,SPOTS,ray,NAMES}from'./sim.js';
+import{MAPS}from'./maps.js';
 import{gait}from'./render.js';
-import{chains as CH}from'./map.js';
 import{makeSounds}from'./sounds.js';
 import{action,label,ACTIONS}from'./keys.js';
 const $=i=>document.getElementById(i),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),lerp=(a,b,k)=>a+(b-a)*k,hyp=Math.hypot,ease=v=>v*v*(3-2*v);
 const angle=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
-const HIDE={locker:[1,.34,1.5],tarp:[2,.68,.72],crate:[3,.66,.9],desk:[4,.45,.5],table:[2,.42,.55],bin:[5,.82,.95],pump:[6,.5,1.2]};
-const WORD={desk:'Hide under the desk',table:'Crawl under the table',pump:'Squeeze between the pumps'};
-const OPEN={locker:'Open the locker',tarp:'Lift the tarp',crate:'Open the crate',bin:'Open the dumpster'};
-const SHUT={locker:'Shut the locker',tarp:'Pull the tarp down',crate:'Close the crate',bin:'Close the dumpster'};
-const LOOK={locker:'Search the locker',tarp:'Look under the tarp',crate:'Search the crate',desk:'Look under the desk',table:'Look under the table',bin:'Search the dumpster',pump:'Look between the pumps'};
+const HIDE={locker:[1,.34,1.5],tarp:[2,.68,.72],crate:[3,.66,.9],desk:[4,.45,.5],table:[2,.42,.55],bin:[5,.82,.95],trunk:[5,.3,.74],seat:[4,.3,.95],bed:[4,.42,.3],pump:[6,.5,1.2]};
+const WORD={desk:'Hide under the desk',table:'Crawl under the table',bed:'Hide under the bed',seat:'Hide in the back seat',pump:'Squeeze between the pumps'};
+const OPEN={locker:'Open the locker',tarp:'Lift the tarp',crate:'Open the crate',bin:'Open the dumpster',trunk:'Open the trunk'};
+const SHUT={locker:'Shut the locker',tarp:'Pull the tarp down',crate:'Close the crate',bin:'Close the dumpster',trunk:'Shut the trunk'};
+const LOOK={locker:'Search the locker',tarp:'Look under the tarp',crate:'Search the crate',desk:'Look under the desk',table:'Look under the table',bed:'Look under the bed',seat:'Search the seats',trunk:'Search the trunk',bin:'Search the dumpster',pump:'Look between the pumps'};
 
-export async function startGame({world:w,voices,sound,name,onLeave,net,address}){
+export async function startGame({world:w,voices,sound,name,onLeave,net,address,map='random'}){
   const bus=sound.bus(),fx=bus?await makeSounds(bus.c,bus.out,bus.hall,voices):null;
-  const shared=!!net,game=net?net.game:new Game(),KEY='me';let me=net?net.me:game.join(name,KEY);if(net)name=net.name;
+  const shared=!!net,game=net?net.game:new Game({map}),KEY='me';let me=net?net.me:game.join(name,KEY);if(net)name=net.name;
   const keys={},st={yaw:me.yaw,pitch:0,crouch:false,eye:1.66,bob:0,torch:true,free:false,paused:true,started:false,over:false,alarm:0,breath:0,ex:0,heart:0,fear:0,hint:0,fade:0,white:.9,red:0,room:1,glow:0,flick:null,next:0,reach:0,tx:0,ty:0};
   // ---------- the things that move ----------
-  const M4=w.T.Matrix4,rot=new M4(),bodies=game.bodies.map(()=>({m:w.body(),ph:0,cr:0,sp:0,yaw:0})),arms=w.arms(),doors=game.doors.map(d=>w.door(d)),lids=SPOTS.map(s=>s.lid?w.lid(s):null),props=game.props.map(p=>w.prop(p.kind)),chain=game.chains.map(()=>w.chain()),heavy=game.movers.map(m=>{const v=w.mover(m);v.px=m.x;v.pz=m.z;return v});
+  const M4=w.T.Matrix4,rot=new M4(),bodies=game.bodies.map(()=>({m:w.body(),ph:0,cr:0,sp:0,yaw:0})),arms=w.arms();
+  let doors=[],lids=[],props=[],chain=[],heavy=[],shown='';
+  /** Put the right place on screen, with everything in it that moves. */
+  function furnish(){for(const m of[...doors,...lids,...props,...chain,...heavy])if(m)w.scene.remove(m);game.here();shown=game.map;w.setMap(shown);
+    doors=game.doors.map(d=>w.door(d));lids=SPOTS.map(s=>s.lid?w.lid(s):null);props=game.props.map(p=>w.prop(p.kind));chain=game.chains.map(()=>w.chain());heavy=game.movers.map(m=>{const v=w.mover(m);v.px=m.x;v.pz=m.z;return v});w.compile()}
+  furnish();const outdoors=()=>!!MAPS[shown].sky;
   const tv=new w.V3(),HANDS=[1,-1].map(q=>({w:new w.V3(q*.2,-.5,-.35),L:new w.V3(-q*.3,.2,-1),P:new w.V3(-q,-.5,0),e:new w.V3(q*.33,-.7,-.17),pose:'rest'}));
-  const mine=[...bodies.map(b=>b.m),arms,...doors,...lids.filter(Boolean),...props,...chain,...heavy];
+  const mine=()=>[...bodies.map(b=>b.m),arms,...doors,...lids.filter(Boolean),...props,...chain,...heavy];
   const prev=()=>{for(const b of game.bodies){b.px=b.x;b.pz=b.z;b.pyy=b.y||0}for(const p of game.props){p.px=p.x;p.pz=p.z}};prev();
 
   // ---------- words on screen ----------
@@ -45,7 +50,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
   const chirp=(p,big)=>{sound.siren(big?.24:.13,big?8.5:3.6)};
   function hear(e){
     if(e.t==='noise'&&fx){const own=e.id===me.id,near=hyp(e.x-me.x,e.z-me.z);if(own)fx.play(e,true);else if(near<40){const r=game.reach(e.x,e.z,me.x,me.z,e.y>3?3.4:0,me.y);fx.play(e,false,{d:r.d+(game.event?.kind==='vent'?3:0),near})}}
-    else if(e.t==='round'){if(shared&&e.wait)game.phase='wait';else{if(shared)game.phase='hide';fx?.say('hiding',.55,.6)}st.alarm=0;if(st.started){if(!shared)me=game.bodies.find(b=>b.key===KEY);st.yaw=me.yaw;st.pitch=0;st.crouch=st.prone=false;st.fade=0;st.over=false;tell()}}
+    else if(e.t==='round'){if(shared&&e.wait)game.phase='wait';else{if(shared)game.phase='hide';fx?.say('hiding',.55,.6)}st.alarm=0;if(st.started){if(!shared)me=game.bodies.find(b=>b.key===KEY);st.yaw=me.yaw;st.pitch=0;st.crouch=st.prone=false;st.fade=0;st.over=false;if(e.map!==st.mapWas)say(NAMES[e.map],'','',2.2);st.mapWas=e.map;tell()}}
     else if(e.t==='hunt'){st.alarm=1;st.long=game.time+7;chirp(0,true);fx?.say('hunt',.6,2.6);say('The hunt begins','No one is safe.','hunt',3.6,true)}
     else if(e.t==='caught'){
       const own=e.id===me.id,by=e.by===me.id;st.alarm=1;sound.siren(.15,4.2);sound.boom(.75);
@@ -80,7 +85,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
   const blur=()=>{for(const k in keys)keys[k]=false;if(st.started&&!st.paused)pause()};
   async function resume(){
     st.paused=false;$('pause').hidden=true;$('game').classList.add('live');if(document.activeElement)document.activeElement.blur();bus?.c.resume();
-    if(!st.started){st.started=true;tell()}
+    if(!st.started){st.started=true;st.mapWas=game.map;tell()}
     try{const p=cv.requestPointerLock();if(p?.then)await p;st.wasLocked=true}catch{st.free=true;note('Hold the mouse button and drag to look around.',6)}
     setTimeout(()=>{if(document.pointerLockElement===cv)st.wasLocked=true;else if(!st.wasLocked&&!st.free){st.free=true;note('Hold the mouse button and drag to look around.',6)}},700);
   }
@@ -88,7 +93,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
   const on=[[window,'keydown',down],[window,'keyup',up],[document,'mousemove',move],[cv,'mousedown',press],[document,'pointerlockchange',lock],[window,'blur',blur]];for(const[a,b,c]of on)a.addEventListener(b,c);
   $('resume').onclick=resume;$('quit').onclick=()=>{game.leave(KEY);stop();onLeave()};
   net?.onLost(why=>{stop();onLeave(why)});net?.onNews(t=>note(t,5));$('pause-lan').hidden=!shared;$('pause-lan').textContent=address?'Others on your Wi-Fi can join: open Hide and Hunt and press Play with others, or go to '+address+' in a browser.':net?.code?'Friends can join with the code '+net.code+'. The game keeps going while you’re here.':net?.online?'You’re playing online. The game keeps going while you’re here.':shared?'This is a shared game, so it keeps going while you’re here.':'';
-  $('hud-name').textContent=name;$('pause-h').textContent=game.phase==='wait'?'Waiting for players':me.team==='hide'?'You are hiding':'You are hunting';$('resume').textContent='Enter the warehouse';$('pause').hidden=false;$('resume').focus({preventScroll:true});
+  $('hud-name').textContent=name;$('pause-h').textContent=game.phase==='wait'?'Waiting for players':me.team==='hide'?'You are hiding':'You are hunting';$('resume').textContent='Enter '+NAMES[game.map].replace(/^The/,'the');$('pause').hidden=false;$('resume').focus({preventScroll:true});
 
   // ---------- the keys along the bottom, lit while they are held ----------
   try{st.caps=localStorage.getItem('hh-caps')!=='0'}catch{st.caps=true}
@@ -112,12 +117,13 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
     if(!st.paused&&dt<.5){spent+=dt;if(++frames===45){const f=spent/45;if(f>1/42&&w.scale>.5)w.scale=Math.max(.5,w.scale-.12);else if(f<1/58&&w.scale<1&&++slow>6){w.scale=Math.min(1,w.scale+.08);slow=0}frames=0;spent=0}}
   }
   function frame(dt,a){
+    if(game.map!==shown){furnish();prev();a=1;st.fy=null}   // a new round somewhere else
     const U=w.U,t=game.time,O=w.out;U.uT.value=t;
     // lights: the siren takes the lamps down and brings the red up
     const surge=t<(st.long||0)?1:st.alarm;st.alarm=Math.max(0,st.alarm-dt/3.6);const dead=game.event?.kind==='outage'?1:0,hunt=game.phase!=='hide'&&game.phase!=='wait';
-    st.white=lerp(st.white,st.over?.75:dead?.0:(hunt?.55:.72)*(1-.8*surge),1-Math.exp(-dt*(dead?14:5)));st.red=lerp(st.red,st.over?.25:dead?.3:Math.max(hunt?.13:0,surge*.72),1-Math.exp(-dt*6));st.room=lerp(st.room,dead?0:1-.7*surge,1-Math.exp(-dt*8));
+    st.white=lerp(st.white,outdoors()?(st.over?1:dead?.7:(hunt?.82:1)*(1-.3*surge)):st.over?.75:dead?.0:(hunt?.55:.72)*(1-.8*surge),1-Math.exp(-dt*(dead?14:5)));st.red=lerp(st.red,st.over?.25:dead?.3:Math.max(hunt?.13:0,surge*.72),1-Math.exp(-dt*6));st.room=lerp(st.room,dead?0:1-.7*surge,1-Math.exp(-dt*8));
     U.uWhite.value=st.white*(1-.12*(Math.sin(t*37)>.97));U.uRed.value=st.red;U.uRoom.value=st.room*(Math.sin(t*1.7)+Math.sin(t*23)>1.72?.35:1);
-    const fl=st.flick;U.uFlick.value.set(fl?.x||0,fl?.z||0,fl?.s||1,fl&&t<fl.until?.35+.6*(Math.sin(t*41)*Math.sin(t*17)>0?1:0):0);
+    const fl=st.flick;{const g=game.fog,b=outdoors()?.0065:.0125;w.fog.value=b+g*g*.15;const up=g>(st.fogWas||0)+1e-5;if(up&&g>.12&&!st.fogIn){st.fogIn=true;note('Fog is rolling in.',4)}if(!up&&g<.6&&st.fogIn){st.fogIn=false;note('The fog is lifting.',4)}st.fogWas=g}U.uFlick.value.set(fl?.x||0,fl?.z||0,fl?.s||1,fl&&t<fl.until?.35+.6*(Math.sin(t*41)*Math.sin(t*17)>0?1:0):0);
     // everybody else
     game.bodies.forEach((b,i)=>{const v=bodies[i],m=v.m,x=lerp(b.px,b.x,a),z=lerp(b.pz,b.z,a);v.sp=lerp(v.sp,b.sp,1-Math.exp(-dt*10));v.cr=lerp(v.cr,b.crouch?1:0,1-Math.exp(-dt*9));v.yaw=angle(v.yaw,b.yaw,1-Math.exp(-dt*14));v.ph+=v.sp*dt*(b.crouch?4.6:v.sp>3.4?2.15:3.6);
       m.visible=b.team!=='out'&&b.spot==null&&(b!==me||st.over);v.y=Math.abs((v.y??0)-(b.y||0))>.6?b.y||0:lerp(v.y??0,b.y||0,1-Math.exp(-dt*(Math.abs(b.vy||0)>.1?60:16)));const u=m.material.uniforms;{v.pr=lerp(v.pr||0,b.prone&&!(b.slide>0)?1:0,1-Math.exp(-dt*8));v.sl=lerp(v.sl||0,b.slide>0?1:0,1-Math.exp(-dt*14));v.go=lerp(v.go||0,b.go?1:0,1-Math.exp(-dt*12));const M=u.uModel.value;M.makeRotationY(v.yaw);const A=v.pr*1.46-v.sl*.95+v.go*.35,k=v.pr*.9-v.sl*.55;M.multiply(rot.makeRotationX(A));M.setPosition(x-Math.sin(v.yaw)*k,v.y+v.pr*.09+v.sl*.16,z-Math.cos(v.yaw)*k)}u.uWipe.value=b.team==='hide'?-.2:b.caughtAt?lerp(-.2,2.1,clamp((t-b.caughtAt)/1.1)):2.2;
@@ -174,6 +180,6 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
     O.uCam.value=st.over?0:1;O.uHide.value=st.over?0:hideType;U.uWhite.value*=hideType?1.5:1;U.uRoom.value*=hideType?1.7:1;O.uBreath.value=st.breath;O.uFear.value=st.fear;O.uAlarm.value=lerp(O.uAlarm.value,surge*.3*(st.over?0:1)*(.6+.4*Math.sin(t*5.2)),1-Math.exp(-dt*8));O.uFade.value=st.paused?.42*st.fade:st.fade;
     const g=hit>=0?.95:0;st.glow=lerp(st.glow,g,1-Math.exp(-dt*5));O.uTeam.value=1+st.glow*.26;if(st.glow<.01)O.uTeam.value=0;O.uT.value=t%50+Math.random();w.draw();
   }
-  function stop(){for(const[a,b,c]of on)a.removeEventListener(b,c);for(const m of mine)w.scene.remove(m);fx?.stop();document.exitPointerLock?.();if(shared)net.close();$('announce').className='';$('note').className='';$('keys').className='';$('who').hidden=true;removeEventListener('hh-keys',drawCaps);$('game').classList.remove('live')}
+  function stop(){for(const[a,b,c]of on)a.removeEventListener(b,c);for(const m of mine())w.scene.remove(m);fx?.stop();document.exitPointerLock?.();if(shared)net.close();$('announce').className='';$('note').className='';$('keys').className='';$('who').hidden=true;removeEventListener('hh-keys',drawCaps);$('game').classList.remove('live')}
   return{tick,stop,game,st,resume,pause,keys,get me(){return me}};
 }

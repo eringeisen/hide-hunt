@@ -3,6 +3,7 @@ import{makeSound}from'./sound.js';
 import{show,resetting,onEnter,who,logIn}from'./join.js';
 import{onlineGame}from'./accounts.js';
 import{setupLan}from'./lan.js';
+import{mapPicker,chosenMap}from'./pick.js';
 import{setupUpdates}from'./updates.js';
 import{controls}from'./game/keys.js';
 
@@ -77,11 +78,12 @@ async function enter(p=player,to=null){
     if(!world){world=await makeWorld($('world'),b);ready3=.7;world.compile()}
     const voices=Object.fromEntries(Object.entries(b).filter(([k])=>k.endsWith('.mp3')).map(([k,v])=>[k.slice(0,-4),v]));
     let net=null;if(line){say('Synchronizing players...');try{net=await line.connect()}catch(e){line.failed?.(e.message);onLeave(e.message);return}}
-    play3=await startGame({world,voices,sound,name:player.name,onLeave,net,address:line?.address});play3.tick(0);ready3=1;
+    play3=await startGame({world,voices,sound,name:player.name,onLeave,net,address:line?.address,map:chosenMap()});play3.tick(0);ready3=1;
   }catch(e){console.warn(e);say('Connection lost');$('retry').hidden=false}
 }
 function onLeave(why){play3=null;going=false;line?.done?.();line=null;sound.inside(false);set('home');shown=1;if(why)lan.open(why)}
 onEnter((p,to)=>enter(p,to));
+mapPicker();
 const lan=setupLan({enter,hh,show,who,logIn,onlineGame});setupUpdates(hh);controls(()=>dispatchEvent(new Event('hh-keys')));
 
 // ---------- trailer ----------

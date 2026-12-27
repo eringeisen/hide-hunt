@@ -1,8 +1,8 @@
 {
- "version": "0.5.0",
+ "version": "0.6.0",
  "shell": 1,
  "repo": "eringeisen/hide-hunt",
- "notes": "New moves: vault, climb, ladders, slide, crawl, dodge and look behind. Crawl under tables and through vents.",
+ "notes": "A second map: The Street. Choose your map, or play Random and it changes every round.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -17,8 +17,8 @@
    "sha256": "18762301c735bc1470966ae2bc2ad04eeb916e8f40914d2bb2030a71b248be3f"
   },
   "index.html": {
-   "size": 26658,
-   "sha256": "3a85fbe5aeb15e0ca39979f2669deac15095b1ea39734ef4c8c542fbbaa1e297"
+   "size": 27619,
+   "sha256": "b8eadef974f9605cf8102bd4529a591fd0c061a183e178e1f60e324710a1636a"
   },
   "js/accounts.js": {
    "size": 5106,
@@ -28,49 +28,65 @@
    "size": 3668,
    "sha256": "18940e40e9c4e86b799f9c45ca7fce6c7b1b660b5ecc13676289a09cc62c8c37"
   },
+  "js/game/kit.js": {
+   "size": 10022,
+   "sha256": "0bde520ccbfae33070ef3607cd8f78542145a48f4e69b98ab6a58d8b8d6b6353"
+  },
   "js/game/map.js": {
    "size": 23602,
    "sha256": "2d5b72a4beff204d2b143e3e8a632f1d131ef0cf3c63c91ad3d1d95d604ebe63"
   },
+  "js/game/maps.js": {
+   "size": 388,
+   "sha256": "fea357cf2059637ebd5dc36aba83debd274a2cea7dfcc5af5fdeaac199d3ab9a"
+  },
   "js/game/match.js": {
-   "size": 5924,
-   "sha256": "8acb7d807741f9e39ab3147385e6d60f3657df65e07170e5ff5d7844693bab7f"
+   "size": 5993,
+   "sha256": "4a207cb61bcc48ee6bb8d5279e7ab98234a714b13c5a6ed7077600758db45170"
   },
   "js/game/net.js": {
-   "size": 8091,
-   "sha256": "1394ec16edd5532c5683a664cf9aa250e1c02889b3d08b4e01a1bcf5118daf52"
+   "size": 8171,
+   "sha256": "eec90fbafb3cff85bdd50afe680fc80f9a41eb89b1a89a4d1265aebd7f74bfe6"
   },
   "js/game/play.js": {
-   "size": 28174,
-   "sha256": "0c56f4d83eaf5d17aca4f895e70d6ad9db08229c2628a2114430cf43feaf4ac0"
+   "size": 29269,
+   "sha256": "ffdb7a5eb826262246211eddb146275a9972500fc333125032beed78bcbd82ac"
   },
   "js/game/render.js": {
-   "size": 32432,
-   "sha256": "74ca49df529c163fd33284466b2b2e76d559b468d1c4dd1697f15d5e3d08084a"
+   "size": 36194,
+   "sha256": "9578f5dbc606622eea564b04163d1c85411b962722d7d2e25a112c76fd148d39"
   },
   "js/game/sfxmap.js": {
    "size": 2125,
    "sha256": "5bca41ddb698527d844adf07383b764cb9db8d11026d5010bf2a5852142dac33"
   },
   "js/game/sim.js": {
-   "size": 38435,
-   "sha256": "f53e3299dd488a6b9196b56b2c89b3e9ed5d8dd643c96186ee0a74051f8393b1"
+   "size": 40333,
+   "sha256": "78403baa2bd9e27f527fcd21e04d5eba95be08c33ae576a6bb4f76a885a32417"
   },
   "js/game/sounds.js": {
    "size": 4707,
    "sha256": "4eb82d68c2cab1dc5969b9eab7bc1af7c47ed0dd0856e8cacdb496124a2cf31e"
+  },
+  "js/game/street.js": {
+   "size": 22421,
+   "sha256": "57f6d4f1919d8c28abdeddfe090c5bf6af6f17fb6e5e146aae256999dc46a001"
   },
   "js/join.js": {
    "size": 5674,
    "sha256": "e0712d5d8fff16c16f9a28c0c06c06ec940b2e4d0cfe7382065127092ddef7b8"
   },
   "js/lan.js": {
-   "size": 4264,
-   "sha256": "3a60b696867698de3903e7f0b3043fb341c9aedd14e663eed72d15ad10edbc55"
+   "size": 4355,
+   "sha256": "3135e27e44bed8bab988f01bd29360f14decd5f86a1c5a671affc3b59cc8050f"
   },
   "js/main.js": {
-   "size": 12290,
-   "sha256": "a628cb4f020957823e0b18da68e60320ed1e341c078255922ac0bd6a01c8bf6d"
+   "size": 12363,
+   "sha256": "3e89532368330dd683be9d2d6103cd2a3ccd0aea8ff501f8877e1aec504b9305"
+  },
+  "js/pick.js": {
+   "size": 931,
+   "sha256": "3472cb2b24de0d93a320d3fbd1f56ed7a07d9bc53972cad28779bf7a05a58f43"
   },
   "js/sound.js": {
    "size": 5931,
@@ -185,8 +201,8 @@
    "sha256": "58e1a35597fa4efa7fbec96173d437b26e5cdf68ed8a8f37d0c10032be79a800"
   },
   "media/world/heights.webp": {
-   "size": 72724,
-   "sha256": "f3dd2ce0b2ab1c31cedda7b680b4c427695e232e8b42468e101f97f55904879d"
+   "size": 133700,
+   "sha256": "5346a377424314f772d09928d45594c7587b88af9e5d6d69d80d9f562ce01495"
   },
   "media/world/light-dir.webp": {
    "size": 1043026,
@@ -200,6 +216,18 @@
    "size": 862884,
    "sha256": "69dbb488a0f07a0417e8a28e40075f7e35bb72e6834f1b9fefa2907332740c75"
   },
+  "media/world/street-light-dir.webp": {
+   "size": 1753252,
+   "sha256": "591a11c74b35ebb822c9f8a0568b6e91fef370b73354a82949856751c1e6ae0b"
+  },
+  "media/world/street-light-open.webp": {
+   "size": 213642,
+   "sha256": "9b343fad925390bc4d988a8b32f75e629711a6f216efda3f0f72263c245f0e5e"
+  },
+  "media/world/street-light.webp": {
+   "size": 1465058,
+   "sha256": "07bf123fc693e577dde2e5e78243033cfabfc6da72478d6d7560e62fdaadd445"
+  },
   "media/world/suit-green.webp": {
    "size": 104074,
    "sha256": "13095ab5c3beb9333d05c3c49815807153bd8f844fea8043fa7ba0fe23864dce"
@@ -209,8 +237,8 @@
    "sha256": "70617f6f4aabe2728e2573c905e16d341dd1eaf2671330c9c75c9f1411fa8e73"
   },
   "media/world/surfaces.webp": {
-   "size": 87760,
-   "sha256": "a653a63789577141219727778f697f3859d7f0f841e2c6875903ea9fbfce011a"
+   "size": 138036,
+   "sha256": "925f392010b43f0644299921d5081a0b2e745a6478ff8f1bb8ad29951c61a24f"
   },
   "media/world/survivor.json": {
    "size": 348880,
