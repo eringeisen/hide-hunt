@@ -4,9 +4,25 @@ The world ended. The hunt remains.
 
 A first-person hide-and-seek survival game. Eight survivors, one hunter to start. Everyone caught joins the hunt, and the last one hidden wins.
 
-## Play
+## Install
 
-Download the newest app from **Releases**. It isn't signed, so the first time on a Mac: open it, press Done on the warning, then go to System Settings, Privacy & Security, and press **Open Anyway**.
+One line, no download page. It installs for you only and needs no password. Run it again to reinstall or repair the game.
+
+**Mac:** open **Terminal**, paste this and press Return.
+
+```
+curl -fsSL https://raw.githubusercontent.com/eringeisen/hide-hunt/main/install.sh | bash
+```
+
+**Windows:** open **PowerShell**, paste this and press Enter.
+
+```
+irm https://raw.githubusercontent.com/eringeisen/hide-hunt/main/install.ps1 | iex
+```
+
+The app isn't signed, so a copy downloaded through a web browser shows a security warning. The commands above avoid that. They are short and readable: [install.sh](install.sh), [install.ps1](install.ps1).
+
+## How to play
 
 **Together on one Wi-Fi:** one person presses **Play with others**, then **Start a game here**. Everyone else sees that game in their own app, or opens the address on the host's screen in Chrome, Edge or Safari on a computer.
 

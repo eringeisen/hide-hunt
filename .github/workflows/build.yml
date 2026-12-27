@@ -10,9 +10,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - {os: macos-latest, platform: darwin, arch: arm64, name: Mac}
-          - {os: macos-latest, platform: darwin, arch: x64, name: Mac Intel}
-          - {os: windows-latest, platform: win32, arch: x64, name: Windows}
+          - {os: macos-latest, platform: darwin, arch: arm64, file: hide-and-hunt-mac.zip}
+          - {os: macos-latest, platform: darwin, arch: x64, file: hide-and-hunt-mac-intel.zip}
+          - {os: windows-latest, platform: win32, arch: x64, file: hide-and-hunt-windows.zip}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -24,14 +24,58 @@ jobs:
         run: |
           cd "dist/Hide and Hunt-darwin-${{ matrix.arch }}"
           codesign --force --deep --sign - "Hide and Hunt.app"
-          ditto -c -k --keepParent "Hide and Hunt.app" "../../Hide and Hunt ${{ matrix.name }}.zip"
+          ditto -c -k --keepParent "Hide and Hunt.app" "../../${{ matrix.file }}"
       - if: matrix.platform == 'win32'
-        run: Compress-Archive -Path "dist/Hide and Hunt-win32-x64/*" -DestinationPath "Hide and Hunt ${{ matrix.name }}.zip"
+        run: Compress-Archive -Path "dist/Hide and Hunt-win32-x64/*" -DestinationPath "${{ matrix.file }}"
+      - shell: bash
+        run: node -e "const f=process.argv[1];console.log(require('crypto').createHash('sha256').update(require('fs').readFileSync(f)).digest('hex')+'  '+f)" ${{ matrix.file }} > ${{ matrix.file }}.sha256
       - uses: actions/upload-artifact@v4
-        with: {name: "Hide and Hunt ${{ matrix.name }}", path: "*.zip"}
-      - if: startsWith(github.ref, 'refs/tags/')
-        env: {GH_TOKEN: "${{ github.token }}"}
-        shell: bash
+        with: {name: "${{ matrix.file }}", path: "${{ matrix.file }}*"}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: files, merge-multiple: true}
+      # everything goes up together, so the install commands never see half a release
+      - env: {GH_TOKEN: "${{ github.token }}"}
+        run: gh release create "$GITHUB_REF_NAME" files/* --title "Hide and Hunt ${GITHUB_REF_NAME#v}" --notes "$(node -p "require('./game/version.json').notes")"
+
+  # Run the real install commands on clean computers, then open the game
+  try-mac:
+    needs: release
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_REF_NAME/install.sh" | bash
+          APP="$HOME/Applications/Hide and Hunt.app"
+          codesign --verify --deep "$APP"
+          if xattr -r "$APP" | grep quarantine; then echo "This copy would show the warning"; exit 1; fi
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:47801/version.json -o seen.json && break; sleep 2; done
+          cmp seen.json game/version.json && echo "Installed, no warning tag, open and running the right version"
+          pkill -f "Hide and Hunt.app/Contents/MacOS/" ; sleep 3
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_REF_NAME/install.sh" | HH_NO_OPEN=1 bash
+          test -d "$APP" && echo "Installing over an old copy works"
+  try-windows:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - shell: powershell
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes || true
-          gh release upload "$GITHUB_REF_NAME" *.zip --clobber
+          irm "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_REF_NAME/install.ps1" | iex
+          $exe = "$env:LOCALAPPDATA\Programs\Hide and Hunt\Hide and Hunt.exe"
+          if (-not (Test-Path $exe)) { throw 'not installed' }
+          if (Get-Item $exe -Stream Zone.Identifier -ErrorAction SilentlyContinue) { throw 'This copy would show the warning' }
+          $ok = $false
+          foreach ($i in 1..30) { try { $v = irm http://127.0.0.1:47801/version.json; $ok = $true; break } catch { Start-Sleep 2 } }
+          if (-not $ok) { throw 'The game did not open' }
+          "Installed, no warning tag, open and running $($v.version)"
+          Get-Process 'Hide and Hunt' | Stop-Process -Force; Start-Sleep 4
+          $env:HH_NO_OPEN = 1
+          irm "https://raw.githubusercontent.com/$env:GITHUB_REPOSITORY/$env:GITHUB_REF_NAME/install.ps1" | iex
+          if (-not (Test-Path $exe)) { throw 'installing over an old copy failed' }
+          'Installing over an old copy works'
