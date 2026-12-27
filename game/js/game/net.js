@@ -18,7 +18,7 @@ this.ev.push(e)}}
     this.round=s.rd;this.left=s.left;this.phase=s.ph;this.event=s.ev?{kind:s.ev}:null;this.winner=s.win?s.win.map(i=>this.bodies[i]):null;
     if(first||Math.abs(this.time-s.time)>.5)this.time=s.time;else this.time+=(s.time-this.time)*.08;
     if(s.names)s.names.forEach((n,i)=>this.bodies[i].name=n);
-    s.b.forEach((q,i)=>{const b=this.bodies[i],f=q[4];b.team=f&1?'hunt':'hide';b.key=f&4?'p':null;b.caughtAt=q[7];b.spot=q[5]<0?null:q[5];b.searching=q[6]?{spot:SPOTS[q[6][0]],t:q[6][1]}:null;if(i!==this.my){b.crouch=!!(f&2);b.loud=q[8]}else b.loud=Math.max(b.loud,0)});
+    s.b.forEach((q,i)=>{const b=this.bodies[i],f=q[4];b.team=f&8?'out':f&1?'hunt':'hide';b.key=f&4?'p':null;b.caughtAt=q[7];b.spot=q[5]<0?null:q[5];b.searching=q[6]?{spot:SPOTS[q[6][0]],t:q[6][1]}:null;if(i!==this.my){b.crouch=!!(f&2);b.loud=q[8]}else b.loud=Math.max(b.loud,0)});
     for(const[id,x,z,yaw,vx,vz]of s.p){const p=this.props[id];p.tx=x;p.tz=z;p.vx=vx;p.vz=vz;p.yaw=yaw;if(first||s.names&&Math.hypot(p.x-x,p.z-z)>1){p.x=p.px=x;p.z=p.pz=z}}
     for(let i=0;i<this.lids.length;i++){const l=this.lids[i];l.to=+s.l[i];if(first)l.v=l.to}
     s.d.forEach(([v,to],i)=>{const d=this.doors[i];d.tv=v;d.to=to;if(first)d.v=v});s.c.forEach((v,i)=>{this.chains[i].swing=v});
@@ -31,7 +31,7 @@ this.ev.push(e)}}
     this.was=me.spot;
   }
   step(dt){
-    this.time+=dt;this.left-=dt;const me=this.bodies[this.my],now=performance.now()/1000;
+    this.time+=dt;if(this.phase!=='wait')this.left-=dt;const me=this.bodies[this.my],now=performance.now()/1000;
     if(me){const i=me.in;this.out.push([++this.seq,i.f||0,i.s||0,+(i.yaw??me.yaw).toFixed(4),+(i.pitch||0).toFixed(3),(i.run?1:0)|(i.crouch?2:0)|(i.hold?4:0)|(i.use?8:0)|(i.tag?16:0)|(i.jump?32:0)|(i.walk?64:0)]);const rec={f:i.f||0,s:i.s||0,yaw:+(i.yaw??me.yaw).toFixed(4),pitch:0,run:i.run,crouch:i.crouch,walk:i.walk,hold:i.hold,jump:i.jump};i.use=i.tag=false;
       this.mine=true;const s=me.searching;if(!s)this.move(me,dt);else{me.yaw=i.yaw;me.sp=0}this.mine=false;i.jump=false;
       this.pend.push({q:this.seq,dt,i:rec});if(this.pend.length>90)this.pend.shift();const k=Math.exp(-dt*11);this.ox*=k;this.oz*=k;
@@ -47,7 +47,7 @@ this.ev.push(e)}}
 const KEY=()=>{const k='hh-seat';try{let v=sessionStorage.getItem(k);if(!v){v=[...crypto.getRandomValues(new Uint8Array(12))].map(b=>b.toString(16).padStart(2,'0')).join('');sessionStorage.setItem(k,v)}return v}catch{return Math.random().toString(36).slice(2)+Date.now()}};
 /** host: run the game here. Otherwise join the one at `url`. Online games also send who you are and which room you want.
  *  Resolves once you have a body. */
-export function connect({host,url,name,token,room}){return new Promise((ok,no)=>{
+export function connect({host,url,name,token,room,only}){return new Promise((ok,no)=>{
   let link,done=false,closed=false,tries=0,refused='',giveUp=0;const lost=[],news=[],online=!!room;const post=m=>host?link.postMessage(m):link.readyState===1&&link.send(JSON.stringify(m));
   const game=new RemoteGame(m=>post(m),online?.13:.1);let id=-1;const end=why=>{if(closed)return;closed=true;if(!done)no(new Error(why));else for(const f of lost)f(why)};
   const got=m=>{
@@ -60,5 +60,5 @@ export function connect({host,url,name,token,room}){return new Promise((ok,no)=>
   const dial=()=>{link=new WebSocket(url);const mine=link;link.onopen=hello;link.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}got(m)};link.onerror=()=>{};
     link.onclose=()=>{if(closed||mine!==link)return;if(online&&done&&!refused){if(!tries++){for(const f of news)f('Connection lost. Reconnecting...');giveUp=setTimeout(()=>{end('The connection to the game dropped.');api.close()},25000)}id=-1;game.again();setTimeout(()=>closed||dial(),1200)}
       else end(done?online?'The connection to the game dropped.':'The host closed the game, or the network dropped.':online?'Couldn’t reach the game server. Check your internet and try again.':'Couldn’t reach that game. Check that you’re on the same network.')}};
-  if(host){link=new Worker(new URL('./match.js',import.meta.url),{type:'module'});link.onmessage=e=>e.data.t==='opened'?hello():got(e.data);link.onerror=()=>end('The game couldn’t start.');link.postMessage({t:'open',url})}else dial();
+  if(host){link=new Worker(new URL('./match.js',import.meta.url),{type:'module'});link.onmessage=e=>e.data.t==='opened'?hello():got(e.data);link.onerror=()=>end('The game couldn’t start.');link.postMessage({t:'open',url,only})}else dial();
   setTimeout(()=>{if(!done){end('That game didn’t answer.');api.close()}},10000)})}

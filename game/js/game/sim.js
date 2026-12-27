@@ -44,8 +44,9 @@ export function path(ax,az,bx,bz,avoid){
 }
 
 export class Game{
-  constructor({random=Math.random}={}){
-    this.rnd=random;this.slack=0;this.time=0;this.round=0;this.ev=[];this.gone=new Map();
+  constructor({random=Math.random,only=false}={}){
+    this.rnd=random;this.only=only;this.goal=1;   // only: nobody but real people. Empty seats sit out as team 'out'
+    this.slack=0;this.time=0;this.round=0;this.ev=[];this.gone=new Map();
     const names=[...BOTS].sort(()=>random()-.5);
     this.bodies=Array.from({length:RULES.seats},(_,id)=>({id,bot:names[id],name:names[id],key:null,x:0,z:0,yaw:0,pitch:0,sp:0,y:0,vy:0,in:{},skill:.7+random()*.4}));
     this.doors=DOORS.map(d=>({...d,v:0,to:0,rate:2.6,at:-99}));this.lids=SPOTS.map(()=>({v:0,to:0,been:false}));this.newRound();
@@ -54,25 +55,27 @@ export class Game{
   drain(){const e=this.ev;this.ev=[];return e}
   get hiders(){return this.bodies.filter(b=>b.team==='hide')}
   get hunters(){return this.bodies.filter(b=>b.team==='hunt')}
+  get people(){return this.bodies.filter(b=>b.key)}
 
   // ---------- rounds ----------
   newRound(){
-    this.round++;this.phase='hide';this.left=RULES.hide;this.winner=null;this.event=null;this.nextEvent=35+this.rnd()*20;this.nextCall=0;this.gone.clear();
-    const B=this.bodies,last=B.filter(b=>b.started),pool=B.filter(b=>!b.started),h=(pool.length?pool:B)[Math.floor(this.rnd()*(pool.length?pool.length:B.length))];last.forEach(b=>b.started=pool.length?b.started:false);h.started=true;
+    const wait=this.only&&this.people.length<2;if(!wait)this.round++;this.phase=wait?'wait':'hide';this.left=wait?0:RULES.hide;this.goal=1;this.winner=null;this.event=null;this.nextEvent=35+this.rnd()*20;this.nextCall=0;this.gone.clear();
+    const B=this.only?this.people:this.bodies,last=B.filter(b=>b.started),pool=B.filter(b=>!b.started),h=wait?null:(pool.length?pool:B)[Math.floor(this.rnd()*(pool.length?pool.length:B.length))];last.forEach(b=>b.started=pool.length?b.started:false);if(h)h.started=true;
     const at=[...START.hide].sort(()=>this.rnd()-.5);let k=0;
-    for(const b of B){const s=b===h?START.hunt:[...at[k++],this.rnd()*6.28];Object.assign(b,{team:b===h?'hunt':'hide',x:s[0],z:s[1],yaw:s[2],pitch:0,sp:0,y:0,vy:0,spot:null,crouch:false,searching:null,press:null,stride:0,loud:0,anchor:null,risk:0,stage:0,safe:0,caughtAt:0,mind:{next:this.rnd()*.4,route:null},caught:0})}
+    for(const b of this.bodies){const s=b===h?START.hunt:[...(at[k++]||at[0]),this.rnd()*6.28];Object.assign(b,{team:b===h?'hunt':this.only&&!b.key?'out':'hide',x:s[0],z:s[1],yaw:s[2],pitch:0,sp:0,y:0,vy:0,spot:null,crouch:false,searching:null,press:null,stride:0,loud:0,anchor:null,risk:0,stage:0,safe:0,caughtAt:0,mind:{next:this.rnd()*.4,route:null},caught:0})}
     this.props=PROPS.map(p=>({...p,vx:0,vz:0,spin:0,roll:0,tip:0,next:0}));this.chains=CHAINS.map(c=>({...c,swing:0,next:0,hits:0}));for(const d of this.doors){d.v=d.to=0;d.at=-99}for(const l of this.lids){l.v=l.to=0;l.been=false}
-    this.seenSpots=new Map();this.emit('round',{n:this.round});
+    this.seenSpots=new Map();this.emit('round',{n:this.round,wait});
   }
-  startHunt(){this.phase='hunt';this.left=RULES.hunt;this.emit('hunt')}
-  finish(list){this.phase='end';this.left=RULES.end;this.winner=list;this.emit('end',{names:list.map(b=>b.name),ids:list.map(b=>b.id)})}
+  startHunt(){this.goal=this.hiders.length>1?1:0;this.phase='hunt';this.left=RULES.hunt;this.emit('hunt')}
+  /** list: who won. found: the last hider was caught, so the win belongs to the hunt. */
+  finish(list,found=false){this.phase='end';this.left=RULES.end;this.winner=list;this.emit('end',{names:list.map(b=>b.name),ids:list.map(b=>b.id),found})}
   /** The only way anybody changes team during a round. */
   catchBody(b,by){
     if(this.phase!=='hunt'||b.team!=='hide'||by.team!=='hunt'||this.time<b.safe)return false;
     if(b.spot!=null){const s=SPOTS[b.spot];b.x=s.ex;b.z=s.ez;b.spot=null}
     b.team='hunt';b.caughtAt=this.time;b.crouch=false;b.mind={next:1.6,route:null};b.risk=b.stage=0;by.caught++;
     const left=this.hiders.length;this.emit('caught',{id:b.id,name:b.name,by:by.id,byName:by.name,left,x:b.x,z:b.z});
-    if(left===1)this.finish(this.hiders);return true;
+    if(left<=this.goal)left?this.finish(this.hiders):this.finish([by],true);return true;
   }
 
   // ---------- people coming and going ----------
@@ -80,7 +83,7 @@ export class Game{
   join(name,key){
     const mine=this.bodies.find(b=>b.key===key);if(mine)return mine;
     const seats=this.bodies.filter(b=>!b.key);if(!seats.length)return null;
-    const old=this.gone.get(key);let b=null;
+    const old=this.gone.get(key);let b=null;if(this.only)return this.sit(name,key,old,seats);
     if(old&&old.round===this.round&&!old.body.key){
       if(this.time-old.at<60)b=old.body;                                  // a dropped connection: same spot back
       else if(old.team==='hide')b=seats.find(s=>s.team==='hide')||null;    // never hide, look around, then return as a hunter
@@ -95,8 +98,23 @@ export class Game{
     b.key=key;b.name=name;b.in={yaw:b.yaw,pitch:0};b.mind={next:0,route:null};this.gone.delete(key);if(b.team==='hide')b.safe=this.time+RULES.grace;
     this.emit('join',{id:b.id,name,team:b.team});return b;
   }
+  /** Taking a seat when only real people play. */
+  sit(name,key,old,seats){
+    const hunting=this.phase==='hunt'||this.phase==='end';let b=old&&old.round===this.round&&!old.body.key&&this.time-old.at<60?old.body:null;
+    if(b)b.team=old.team;else{
+      if(old?.round===this.round&&old.team==='hide'&&this.phase==='hunt')return null;b=seats[0];
+      const s=hunting?START.hunt:START.hide.find(q=>!this.people.some(p=>hyp(p.x-q[0],p.z-q[1])<.7))||START.hide[0];
+      Object.assign(b,{team:hunting?'hunt':'hide',x:s[0],z:s[1],yaw:s[2]??this.rnd()*6.28,pitch:0,caughtAt:0,started:false})}
+    Object.assign(b,{key,name,in:{yaw:b.yaw,pitch:0},sp:0,y:0,vy:0,spot:null,searching:null,press:null,anchor:null,risk:0,stage:0});this.gone.delete(key);if(b.team==='hide')b.safe=this.time+RULES.grace;
+    this.emit('join',{id:b.id,name,team:b.team});return b;
+  }
+  /** After somebody real leaves and nobody takes over: is there still a round to play? */
+  settle(){
+    if(this.phase!=='hide'&&this.phase!=='hunt')return;const n=this.hiders.length;
+    if(this.people.length<2||!this.hunters.length)this.newRound();else if(this.phase==='hunt'&&n<=this.goal)n?this.finish(this.hiders):this.finish(this.hunters.slice(0,1),true);
+  }
   /** The computer takes over on the spot, so leaving never saves you and never stalls a round. */
-  leave(key){const b=this.bodies.find(b=>b.key===key);if(!b)return;this.gone.set(key,{body:b,team:b.team,at:this.time,round:this.round});b.key=null;const n=b.name;b.name=b.bot;b.in={};b.mind={next:.5,route:null};this.emit('leave',{id:b.id,name:n})}
+  leave(key){const b=this.bodies.find(b=>b.key===key);if(!b)return;this.gone.set(key,{body:b,team:b.team,at:this.time,round:this.round});b.key=null;const n=b.name;b.name=b.bot;b.in={};b.mind={next:.5,route:null};this.emit('leave',{id:b.id,name:n});if(this.only){b.team='out';b.spot=b.searching=b.press=null;b.sp=0;this.settle()}}
 
   // ---------- sound ----------
   /** How far a sound feels: distance, plus walls, shut doors and shelves in between. */
@@ -129,10 +147,11 @@ export class Game{
 
   // ---------- one tick ----------
   step(dt){
-    this.time+=dt;this.left-=dt;
-    if(this.left<=0){if(this.phase==='hide')this.startHunt();else if(this.phase==='hunt')this.finish(this.hiders);else{this.newRound();return}}
+    this.time+=dt;this.left=Math.max(this.phase==='wait'?0:-1,this.left-dt);
+    if(this.phase==='wait'){if(this.people.length>1){this.newRound();return}}
+    else if(this.left<=0){if(this.phase==='hide')this.startHunt();else if(this.phase==='hunt')this.finish(this.hiders);else{this.newRound();return}}
     if(this.phase==='hunt')this.pressure(dt);
-    for(const b of this.bodies){if(!b.key)this.think(b,dt);this.move(b,dt)}
+    for(const b of this.bodies){if(b.team==='out')continue;if(!b.key)this.think(b,dt);this.move(b,dt)}
     this.things(dt);
     if(this.phase==='hunt')for(const h of this.bodies)if(h.team==='hunt'&&this.time-h.caughtAt>1.5)for(const b of this.bodies){
       if(b.team!=='hide'||b.spot!=null)continue;const d=hyp(b.x-h.x,b.z-h.z,(b.y-h.y)*.5);

@@ -1,8 +1,8 @@
 {
- "version": "0.3.0",
+ "version": "0.3.1",
  "shell": 1,
  "repo": "eringeisen/hide-hunt",
- "notes": "Real recorded footsteps, doors and lockers. Doors and lids stay open until someone shuts them. E opens and shuts, hold E to hide. Online games.",
+ "notes": "Games on your Wi-Fi can now be just the people who join, or filled up with computer players.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -17,8 +17,8 @@
    "sha256": "18762301c735bc1470966ae2bc2ad04eeb916e8f40914d2bb2030a71b248be3f"
   },
   "index.html": {
-   "size": 25147,
-   "sha256": "2df4d44ef83fd157dab588eec0b6a21b72a0a9381507ae2e29689d3112f28935"
+   "size": 26658,
+   "sha256": "3a85fbe5aeb15e0ca39979f2669deac15095b1ea39734ef4c8c542fbbaa1e297"
   },
   "js/accounts.js": {
    "size": 5106,
@@ -33,16 +33,16 @@
    "sha256": "9874439a721a91272d8fa86fcf6705bd4b3d3b5ceb7909351bea382c7b6c8970"
   },
   "js/game/match.js": {
-   "size": 5445,
-   "sha256": "d0a6e6c1c0b0ffc184f81c09959785e17de830a85901aa99d1a260e46ae795b8"
+   "size": 5498,
+   "sha256": "13d2b2edd55bd9e557b3717c04d865d774f85ef5457c49463f023607e0923d0e"
   },
   "js/game/net.js": {
-   "size": 7623,
-   "sha256": "d790817a31e08d60e266d6a8b5478720bb92cb1147ff714773f678a9da915a51"
+   "size": 7666,
+   "sha256": "5addbfd2e786abb14b65fa1492eaf3b6df94ddec0d7bc9bed671c34188e75fc9"
   },
   "js/game/play.js": {
-   "size": 22920,
-   "sha256": "caf7d551c567ae99cb4992776c2818c86157c72470934724654f8df4f94dff8b"
+   "size": 23509,
+   "sha256": "2839c652874d55012ad1efd68dc21db989732e4611049b16e6a960afdcbe1887"
   },
   "js/game/render.js": {
    "size": 25002,
@@ -53,8 +53,8 @@
    "sha256": "4ee4dd994c8682c21abcd36d0ab9aac2b00025793883641d7e47e6eba9d5dcec"
   },
   "js/game/sim.js": {
-   "size": 26108,
-   "sha256": "3c6bce448030e6a5d415f03dc6415e05a9cd50800c3661bd76bdf49399fb65e5"
+   "size": 28128,
+   "sha256": "c484c717229e789cef0cbc628e499268cf41b69075165c0ee64a6af7378f7c4f"
   },
   "js/game/sounds.js": {
    "size": 4666,
@@ -65,8 +65,8 @@
    "sha256": "e0712d5d8fff16c16f9a28c0c06c06ec940b2e4d0cfe7382065127092ddef7b8"
   },
   "js/lan.js": {
-   "size": 3962,
-   "sha256": "de275bbd8a1ed176e55847d4ea3d2c4034fc72fc0de21b1875bc0b5440acceb3"
+   "size": 4264,
+   "sha256": "3a60b696867698de3903e7f0b3043fb341c9aedd14e663eed72d15ad10edbc55"
   },
   "js/main.js": {
    "size": 12290,
