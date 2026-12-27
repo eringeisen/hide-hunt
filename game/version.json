@@ -1,8 +1,8 @@
 {
- "version": "0.3.1",
+ "version": "0.4.0",
  "shell": 1,
  "repo": "eringeisen/hide-hunt",
- "notes": "Games on your Wi-Fi can now be just the people who join, or filled up with computer players.",
+ "notes": "Gloved hands. A much bigger warehouse: an upper floor, a catwalk over the aisles, metal stairs, tables to hide under, and crates, barrels and carts you can push.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -29,36 +29,36 @@
    "sha256": "e9b4b4b1b9f1eb17b81e35ada41a495cec32a632a2c43dd53d5908800a162f05"
   },
   "js/game/map.js": {
-   "size": 11095,
-   "sha256": "9874439a721a91272d8fa86fcf6705bd4b3d3b5ceb7909351bea382c7b6c8970"
+   "size": 22290,
+   "sha256": "49e472a069bc6d569412bd278b70cc734357f328d422d5371455004217ca6add"
   },
   "js/game/match.js": {
-   "size": 5498,
-   "sha256": "13d2b2edd55bd9e557b3717c04d865d774f85ef5457c49463f023607e0923d0e"
+   "size": 5719,
+   "sha256": "a8299b5e1fb107ac5bff4ab955c720426e01b9cf7219d5ace2a12ec0983f32fd"
   },
   "js/game/net.js": {
-   "size": 7666,
-   "sha256": "5addbfd2e786abb14b65fa1492eaf3b6df94ddec0d7bc9bed671c34188e75fc9"
+   "size": 7812,
+   "sha256": "80e2f408f8648bc3fbb86f3cd39b33bd92db66e294e27eeb48ab9524eaf0047a"
   },
   "js/game/play.js": {
-   "size": 23509,
-   "sha256": "2839c652874d55012ad1efd68dc21db989732e4611049b16e6a960afdcbe1887"
+   "size": 25702,
+   "sha256": "730778cb063c71669fa5aad4bfa15ecf63a67dbf8309bce0a494c50346841121"
   },
   "js/game/render.js": {
-   "size": 25002,
-   "sha256": "5ecb4f734cfde75fbaf961f89b32752cdd4515da69b543792647d75fc2544736"
+   "size": 32096,
+   "sha256": "75b803c9d16f5bc96f4d4be3c9d08dc189141b9cc99bbea734f9f22a136a1c88"
   },
   "js/game/sfxmap.js": {
-   "size": 1871,
-   "sha256": "4ee4dd994c8682c21abcd36d0ab9aac2b00025793883641d7e47e6eba9d5dcec"
+   "size": 2125,
+   "sha256": "5bca41ddb698527d844adf07383b764cb9db8d11026d5010bf2a5852142dac33"
   },
   "js/game/sim.js": {
-   "size": 28128,
-   "sha256": "c484c717229e789cef0cbc628e499268cf41b69075165c0ee64a6af7378f7c4f"
+   "size": 33563,
+   "sha256": "2324d5c0cf888a4f3ccbcb76bc81126ebb34de093787bee0c573d8ee1b4685aa"
   },
   "js/game/sounds.js": {
-   "size": 4666,
-   "sha256": "da06aed09fffb490cf0a84c1ca40eaf2a6b8f627ef1617d645ee802acdb2257c"
+   "size": 4707,
+   "sha256": "4eb82d68c2cab1dc5969b9eab7bc1af7c47ed0dd0856e8cacdb496124a2cf31e"
   },
   "js/join.js": {
    "size": 5674,
@@ -109,8 +109,8 @@
    "sha256": "e05e04c1023b19aa493da8b221848e257ed17ea302f0477502614ee7ec8cedb5"
   },
   "media/sfx/set.mp3": {
-   "size": 1964453,
-   "sha256": "a5beb826f5007dde019274c27ffdcf475af550cce59c81b35ac0c9ffa12db7e0"
+   "size": 2103947,
+   "sha256": "09e6e2c26dcdc29005a38eacdc0e01d2c954ff6a8ad92a0a47652349f0cf2e63"
   },
   "media/street-depth.webp": {
    "size": 3798,
@@ -180,21 +180,25 @@
    "size": 35988,
    "sha256": "3f601772bb8eb2bd25070ed394eb5e12b8fc65910d9ce90b5bca2665fb19b81a"
   },
+  "media/world/gloves.json": {
+   "size": 548946,
+   "sha256": "58e1a35597fa4efa7fbec96173d437b26e5cdf68ed8a8f37d0c10032be79a800"
+  },
   "media/world/heights.webp": {
    "size": 72724,
    "sha256": "f3dd2ce0b2ab1c31cedda7b680b4c427695e232e8b42468e101f97f55904879d"
   },
   "media/world/light-dir.webp": {
-   "size": 956574,
-   "sha256": "5f5d2b817dace358b22383ee726f71066cc35d4016dd7a0869b1168861854d67"
+   "size": 1043026,
+   "sha256": "a821551432d8261f235f86f6245f271414312d688a66863b92b4abc3587690a1"
   },
   "media/world/light-open.webp": {
-   "size": 201742,
-   "sha256": "7825b5eed44fb47718621d6e4121b511300bd312224357022e71e0a33d24e8e2"
+   "size": 201000,
+   "sha256": "0dac52539e94ec681645f9fd8ca7e67c39ce6208d6346e397d033ba4b5a870ef"
   },
   "media/world/light.webp": {
-   "size": 690340,
-   "sha256": "e3610c398e734bc9ddf123e4d674fa97f592619a38e8bee710a580ad331f73d3"
+   "size": 862884,
+   "sha256": "69dbb488a0f07a0417e8a28e40075f7e35bb72e6834f1b9fefa2907332740c75"
   },
   "media/world/suit-green.webp": {
    "size": 104074,

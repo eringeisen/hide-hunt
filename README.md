@@ -28,7 +28,7 @@ The app isn't signed, so a copy downloaded through a web browser shows a securit
 
 **Online:** the code is ready but needs a server running somewhere first, see `server/README.md`. Its address goes in `game/online.json`. Until then the app offers practice and same Wi-Fi games.
 
-**Keys:** WASD to move, Shift to run, Alt for quiet steps, C to crouch, Space to jump, Q and R to lean, Tab for the player list. **Tap E** to open or shut a door, locker or lid. **Hold E** to hide inside. Whatever is opened stays open until someone shuts it. Every key can be changed under **Controls**.
+**Keys:** WASD to move, Shift to run, Alt for quiet steps, C to crouch, Space to jump, Q and R to lean, Tab for the player list. **Tap E** to open or shut a door, locker or lid. **Hold E** to hide inside. Whatever is opened stays open until someone shuts it. **Walk into** a crate, barrel or cart to push it. Every key can be changed under **Controls**.
 
 **Updates:** press **Update the game** on the title screen. It fetches the newest files from this page and restarts into them.
 

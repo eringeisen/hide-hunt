@@ -60,6 +60,10 @@ B['box']=[mix(S('r:bookPlace%d'%i,1,rate=.7,hi=3500),S('i:impactSoft_medium_00%d
 B['chair']=[mix(S('i:impactWood_light_00%d'%i,.8,rate=.8),S('i:impactMetal_light_00%d'%i,.2,.05,rate=.5,hi=3000)) for i in range(3)]
 B['chain']=[mix(S('o:chain-%d'%i,1,rate=.42,hi=5000,out=.2)) for i in(2,3,4)]
 B['clang']=[mix(S('o:clang-%d'%i,1,rate=.6,hi=1500,out=.8),S('i:impactPlate_heavy_00%d'%i,.6,rate=.5,out=.3)) for i in(1,2,3)]
+# heavy things being pushed: short scrapes that run into each other
+B['pushcrate']=[mix(S('r:doorOpen_2',1,rate=r,a=a,b=a+.42,lo=70,hi=2600,out=.16),S('i:impactWood_light_00%d'%i,.18,.03,rate=.6,hi=900)) for i,(a,r) in enumerate(((.78,.8),(.86,.74),(.94,.86),(.82,.9)))]
+B['pushbarrel']=[mix(S('f:gate-3',1,rate=r,a=a,b=a+.42,lo=120,hi=2400,out=.18),S('r:doorOpen_2',.4,rate=.9,a=.8,b=1.2,hi=2600,out=.15)) for a,r in((.5,.95),(1.1,.88),(1.7,1.02),(2.2,.92))]
+B['pushcart']=[mix(S('r:metalPot3',.55,rate=1.1,a=a,b=a+.4,lo=300,hi=5200,out=.16),S('r:doorOpen_2',.6,rate=1.2,a=.8,b=1.3,lo=90,hi=1800,out=.18)) for a in(.05,.2,.35,.45)]
 B['click']=[mix(S('o:lever-%d'%i,1,hi=6000)) for i in(1,2)]
 y=[np.zeros(4410)];pos=.1;M={}
 for k,l in B.items():

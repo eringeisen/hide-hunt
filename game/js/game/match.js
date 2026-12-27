@@ -1,7 +1,7 @@
 // The host's side of a shared game. Runs in its own worker so a hidden or busy window never slows anyone down.
 // It alone decides positions, teams, catches and the clock. Players only send which keys they are holding.
 import{Game,SPOTS}from'./sim.js';
-export const PROTO=5;
+export const PROTO=6;
 const STEP=1/60,num=(v,a,b)=>typeof v==='number'&&isFinite(v)?Math.min(b,Math.max(a,v)):0,r3=v=>Math.round(v*1000)/1000;
 
 export class Match{
@@ -37,11 +37,12 @@ export class Match{
   snapshot(){
     const g=this.game,over=g.phase==='end',props=[];
     for(const p of g.props){const k=r3(p.x)+','+r3(p.z);if(this.sentProps.get(p.id)!==k){this.sentProps.set(p.id,k);props.push([p.id,r3(p.x),r3(p.z),r3(p.yaw),r3(p.vx),r3(p.vz)])}}
+    const mv=[];for(const m of g.movers){const k=r3(m.x)+','+r3(m.z),i='m'+m.id;if(this.sentProps.get(i)!==k){this.sentProps.set(i,k);mv.push([m.id,r3(m.x),r3(m.z)])}}
     const base={t:'s',n:this.n,time:r3(g.time),left:r3(g.left),ph:g.phase,rd:g.round,ev:g.event?.kind||0,win:g.winner?g.winner.map(b=>b.id):0,l:g.lids.map(l=>l.to).join(''),d:g.doors.map(d=>[r3(d.v),d.to]),c:g.chains.map(c=>r3(c.swing))};
     for(const[id,p]of this.peers){
       // where someone is hiding stays between them and the host
       const b=g.bodies.map(o=>{const secret=o.spot!=null&&o.id!==p.body&&!over;return[secret?-9:r3(o.x),secret?-9:r3(o.z),r3(o.yaw),r3(o.sp),(o.team==='hunt'?1:0)|(o.crouch?2:0)|(o.key?4:0)|(o.team==='out'?8:0),o.spot==null?-1:secret?99:o.spot,o.searching?[o.searching.spot.id,r3(o.searching.t)]:0,r3(o.caughtAt),r3(o.loud),r3(o.y),o.id===p.body?[o.x,o.z,o.y,o.vy,o.sp,o.crouch?1:0]:0]});
-      const m={...base,b,ack:p.ack,p:p.fresh?g.props.map(p=>[p.id,r3(p.x),r3(p.z),r3(p.yaw),r3(p.vx),r3(p.vz)]):props};if(p.fresh){m.names=g.bodies.map(o=>o.name);p.fresh=false}this.send(id,m)}
+      const m={...base,b,ack:p.ack,m:p.fresh?g.movers.map(m=>[m.id,r3(m.x),r3(m.z)]):mv,p:p.fresh?g.props.map(p=>[p.id,r3(p.x),r3(p.z),r3(p.yaw),r3(p.vx),r3(p.vz)]):props};if(p.fresh){m.names=g.bodies.map(o=>o.name);p.fresh=false}this.send(id,m)}
   }
   names(){for(const p of this.peers.values())p.fresh=true}
 }

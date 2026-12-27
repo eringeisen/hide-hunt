@@ -20,12 +20,13 @@ this.ev.push(e)}}
     if(s.names)s.names.forEach((n,i)=>this.bodies[i].name=n);
     s.b.forEach((q,i)=>{const b=this.bodies[i],f=q[4];b.team=f&8?'out':f&1?'hunt':'hide';b.key=f&4?'p':null;b.caughtAt=q[7];b.spot=q[5]<0?null:q[5];b.searching=q[6]?{spot:SPOTS[q[6][0]],t:q[6][1]}:null;if(i!==this.my){b.crouch=!!(f&2);b.loud=q[8]}else b.loud=Math.max(b.loud,0)});
     for(const[id,x,z,yaw,vx,vz]of s.p){const p=this.props[id];p.tx=x;p.tz=z;p.vx=vx;p.vz=vz;p.yaw=yaw;if(first||s.names&&Math.hypot(p.x-x,p.z-z)>1){p.x=p.px=x;p.z=p.pz=z}}
+    for(const[id,x,z]of s.m||[]){const m=this.movers[id];m.sx=x;m.sz=z}
     for(let i=0;i<this.lids.length;i++){const l=this.lids[i];l.to=+s.l[i];if(first)l.v=l.to}
     s.d.forEach(([v,to],i)=>{const d=this.doors[i];d.tv=v;d.to=to;if(first)d.v=v});s.c.forEach((v,i)=>{this.chains[i].swing=v});
     // go back to where the host says I was, then replay the keys it hasn't seen yet
     const me=this.bodies[this.my],q=s.b[this.my];if(!me)return;while(this.pend.length&&this.pend[0].q<=s.ack)this.pend.shift();
     const x0=me.x,z0=me.z,t=q[10],jump=first||s.names||this.was!==me.spot||s.ph==='end'||this.team!==me.team;
-    [me.x,me.z,me.y,me.vy,me.sp]=t;me.crouch=!!t[5];if(first||this.rd!==s.rd)me.yaw=q[2];this.rd=s.rd;this.team=me.team;
+    [me.x,me.z,me.y,me.vy,me.sp]=t;me.crouch=!!t[5];for(const m of this.movers)if(m.sx!=null){m.x=m.sx;m.z=m.sz}me.floor=me.y;if(first||this.rd!==s.rd)me.yaw=q[2];this.rd=s.rd;this.team=me.team;
     if(me.spot==null&&!me.searching){this.replaying=true;const keep=[me.stride,me.foot,me.loud,me.in,me.yaw];for(const k of this.pend){me.in={...k.i};this.move(me,k.dt)}[me.stride,me.foot,me.loud,me.in,me.yaw]=keep;this.replaying=false}
     const dx=me.x-x0,dz=me.z-z0;me.px+=dx;me.pz+=dz;if(jump||Math.hypot(dx,dz)>1.5){this.ox=this.oz=0;if(jump){me.px=me.x;me.pz=me.z}}else{this.ox-=dx;this.oz-=dz}
     this.was=me.spot;

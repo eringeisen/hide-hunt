@@ -15,7 +15,7 @@ export async function makeSounds(ctx,out,hall,files){
   const bus=ctx.createGain();bus.gain.value=1.5;bus.connect(out);room.connect(wetOut).connect(bus);
   // noises in the rules that share a recording: [recording, loudness, speed]
   const SAME={knock:['clang',.6,1.25],crash:['clang',1.2,.9],roll:['can',.14,1.3],slam:['clang',1,.8]},QUIET=new Set(['groan']);
-  const LV={step:.62,can:.6,bottle:.5,box:.55,chair:.5,chain:.4,creak:.4,soft:.5};
+  const LV={step:.62,can:.6,bottle:.5,box:.55,chair:.5,chain:.4,creak:.4,soft:.5,pushcrate:.5,pushbarrel:.45,pushcart:.42};
   const last={},pick=k=>{const l=B[k];let i=Math.floor(Math.random()*l.length);if(i===last[k]&&l.length>1)i=(i+1+Math.floor(Math.random()*(l.length-1)))%l.length;last[k]=i;return l[i]};   // never the same one twice running
   function flat(name,vol=1,rate=1,when=0){const[k,q,w]=SAME[name]||[name,1,1];if(!B[k])return;const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=pick(k);s.playbackRate.value=rate*w;g.gain.value=vol*q;s.connect(g).connect(bus);g.connect(room);s.start(ctx.currentTime+when)}
   /** ev from the rules; far = how far it feels and what is in between. */

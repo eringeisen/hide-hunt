@@ -1,9 +1,9 @@
 // Draws the warehouse. Lighting is a volume worked out ahead of time, so shadows, bounce and fog are nearly free.
 import*as T from'../vendor/three.module.min.js';
-import{boxes,patches,lamps,SIZE,MAT}from'./map.js';
+import{boxes,beams,patches,lamps,SIZE,MAT}from'./map.js';
 const LIGHT=`
 precision highp sampler3D;precision highp sampler2DArray;
-uniform sampler3D uL,uD;uniform float uWhite,uRoom,uRed,uT;uniform vec4 uFlick;uniform vec4 uFp[4];uniform vec4 uFd[4];uniform vec3 uEye;uniform vec3 uFeet[8];
+uniform sampler3D uL,uD;uniform float uWhite,uRoom,uRed,uT;uniform vec4 uFlick;uniform vec4 uFp[4];uniform vec4 uFd[4];uniform vec3 uEye;uniform vec4 uFeet[8];
 const vec3 SZ=vec3(44.,9.,30.);
 vec3 lum(vec3 e,vec3 p){
   float f=1.-uFlick.w*exp(-dot(p.xz-uFlick.xy,p.xz-uFlick.xy)/(uFlick.z*uFlick.z+.01));
@@ -11,7 +11,7 @@ vec3 lum(vec3 e,vec3 p){
   return vec3(1.,.86,.66)*e.r*.27*uWhite*f+vec3(.80,1.,.84)*e.b*.85*uRoom*f+vec3(1.,.045,.022)*e.g*1.25*uRed*b;}
 vec3 cells(vec3 p){vec3 e=texture(uL,p/SZ).rgb;return e*e*vec3(8.,4.,4.);}
 vec3 torch(vec3 p,vec3 n,float wrapk){vec3 s=vec3(0);for(int i=0;i<4;i++){if(uFd[i].w<=0.)continue;vec3 d=p-uFp[i].xyz;float r=length(d);d/=r;float c=dot(d,uFd[i].xyz);
-  float k=smoothstep(.86,.985,c)*(.35+.65*smoothstep(.95,.992,c));k*=smoothstep(uFp[i].w+.7,uFp[i].w-.1,r*c);s+=vec3(1.,.93,.8)*uFd[i].w*k*max(wrapk,dot(n,-d))*10./(r*r*.55+2.4);}return s;}
+  float k=smoothstep(.86,.985,c)*(.35+.65*smoothstep(.95,.992,c));k*=smoothstep(uFp[i].w+.7,uFp[i].w-.1,r*c);s+=vec3(1.,.93,.8)*uFd[i].w*k*max(wrapk,dot(n,-d))*10./(r*r*.55+2.4)*smoothstep(.25,1.1,r);}return s;}
 vec3 shade(vec3 alb,vec3 p,vec3 n,vec3 ng,float gloss){
   vec3 q=p+ng*.2;vec4 l=texture(uL,q/SZ);vec3 e=lum(l.rgb*l.rgb*vec3(8.,4.,4.),p);vec3 d=texture(uD,q/SZ).xyz*2.-1.;float m=clamp(length(d),0.,1.);
   float k=.34*(1.-m)+m*max(dot(n,d/(m+1e-3)),0.)*1.15+.07;float ao=mix(.42,1.,l.a);
@@ -47,7 +47,7 @@ void main(){
     else if(m>8.5)gloss=.5;
     alb*=mix(.55,1.,smoothstep(0.,.5,vP.y+step(n.y,.5)*0.+step(.5,n.y)));   // grime gathers low
   }
-  vec3 res=shade(alb,vP,n,ng,gloss);if(ng.y>.5&&vP.y<.2){float k=1.;for(int i=0;i<8;i++){vec2 d=vP.xz-uFeet[i].xy;k*=1.-uFeet[i].z*.72*exp(-dot(d,d)*9.);}res*=k;}
+  vec3 res=shade(alb,vP,n,ng,gloss);if(ng.y>.5){float k=1.;for(int i=0;i<8;i++){vec2 d=vP.xz-uFeet[i].xy;k*=1.-uFeet[i].z*step(abs(vP.y-uFeet[i].w),.25)*.72*exp(-dot(d,d)*9.);}res*=k;}
   o=vec4(res,1.);}`;
 const VS_BOX=`precision highp float;in vec3 position,normal;in vec3 aA,aB;in vec2 aM;uniform mat4 viewMatrix,projectionMatrix,uModel;out vec3 vP,vN,vS;out vec2 vUv,vF;flat out float vM,vTi;
 void main(){vec3 s=aB-aA,l=aA+position*s,w=(uModel*vec4(l,1.)).xyz;vN=mat3(uModel)*normal;vP=w;vM=aM.x;vTi=aM.y;
@@ -64,12 +64,22 @@ vec3 tap(vec2 p){p/=1024.;vec3 g=texture(uG,p).rgb,y=texture(uY,p).rgb;return li
 void main(){vec3 r=normalize(vRn);float y=950.-vR.y*460.;float f=pow(max(r.z,0.),1.5),b=pow(max(-r.z,0.),1.5),s=pow(abs(r.x),3.)*(vPart>.5||vR.y>1.6?1.:0.);if(vPart>.5&&vPart<2.5&&vR.x*r.x<0.)s=0.;
   vec3 c=(tap(vec2(199.+vR.x*460.,y))*f+tap(vec2(838.-vR.x*460.,y))*b+tap(vec2(532.-vR.z*460.,y))*s)/(f+b+s+1e-3);
   vec3 n=normalize(vN);vec3 q=dFdx(vP),w=dFdy(vP);float l=dot(c,vec3(.33));vec3 gr=(cross(w,n)*dFdx(l)+cross(n,q)*dFdy(l))/(dot(q,cross(w,n))+1e-6);if(dot(gr,gr)<1e4)n=normalize(n-gr*.012);
-  bool mask=vR.y>1.62;c*=1.9;vec3 k=shade(c,vP,n,normalize(vN),mask?.5:.12);k+=c*vec3(.02)*uSelf;vec3 v=normalize(uEye-vP);float rim=pow(1.-max(dot(normalize(vN),v),0.),3.);vec3 e=lum(cells(vP-v*.6),vP);k+=e*rim*.10*(c+.05);
+  if(uSelf>.5){float hi=max(c.r,max(c.g,c.b)),st=(hi-min(c.r,min(c.g,c.b)))/(hi+.001);c=mix(c,c*.12,smoothstep(.12,.3,hi)*(1.-smoothstep(.12,.34,st)));}bool mask=vR.y>1.62;c*=1.9;vec3 k=shade(c,vP,n,normalize(vN),mask?.5:.12);k+=c*vec3(.02)*uSelf;vec3 v=normalize(uEye-vP);float rim=pow(1.-max(dot(normalize(vN),v),0.),3.);vec3 e=lum(cells(vP-v*.6),vP);k+=e*rim*.10*(c+.05);
   // light in the lenses
   if(vR.y>1.70&&vR.y<1.80&&r.z>.55&&abs(abs(vR.x)-.046)<.03)k+=(lum(cells(vP+n*1.5),vP)+.02)*.12*(1.-smoothstep(.012,.03,length(vec2(abs(vR.x)-.046,vR.y-1.752))));
   o=vec4(k,1.);}`;
 const VS_PLAIN=`precision highp float;in vec3 position,normal;uniform mat4 viewMatrix,projectionMatrix,uModel;out vec3 vP,vN,vR;void main(){vec4 w=uModel*vec4(position,1.);vP=w.xyz;vR=position;vN=normalize(mat3(uModel)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FS_PLAIN=`precision highp float;`+LIGHT+`uniform vec4 uC;uniform float uEmit;in vec3 vP,vN,vR;out vec4 o;void main(){vec3 n=normalize(vN);o=vec4(uEmit>0.?uC.rgb*uEmit:shade(uC.rgb,vP,n,n,uC.a),1.);}`;
+// black rubber gloves: dusty on the high parts, shiny in the creases
+const VS_GLOVE=`precision highp float;in vec3 position,normal;uniform mat4 viewMatrix,projectionMatrix,uModel;uniform float uNear;out vec3 vP,vN,vR;void main(){vec4 w=uModel*vec4(position,1.);vP=w.xyz;vR=position;vN=normalize(mat3(uModel)*normal);gl_Position=projectionMatrix*viewMatrix*w;gl_Position.z=mix(gl_Position.z,-gl_Position.w+(gl_Position.z+gl_Position.w)*.05,uNear);}`;
+const FS_GLOVE=`precision highp float;`+LIGHT+`uniform float uNear;in vec3 vP,vN,vR;out vec4 o;
+float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=0.;for(int k=0;k<8;k++){vec3 c=vec3(k&1,(k>>1)&1,(k>>2)&1);vec3 w=mix(1.-f,f,c);a+=h3(i+c+7.)*w.x*w.y*w.z;}return a;}
+float bump(vec3 p){return n3(p*95.)*.5+n3(p*vec3(60.,210.,60.))*.5+n3(p*420.)*.18;}
+void main(){vec3 ng=normalize(vN);float e=.0016,b=bump(vR);vec3 g=vec3(bump(vR+vec3(e,0,0)),bump(vR+vec3(0,e,0)),bump(vR+vec3(0,0,e)))-b;
+  vec3 dx=dFdx(vP),dy=dFdy(vP);float l=b;vec3 gr=(cross(dy,ng)*dFdx(l)+cross(ng,dx)*dFdy(l))/(dot(dx,cross(dy,ng))+1e-7);vec3 n=normalize(ng-clamp(gr*.0016,-.55,.55));
+  float d=smoothstep(.45,.75,n3(vR*46.)+.18*n3(vR*160.));vec3 c=mix(vec3(.016,.017,.017),vec3(.085,.075,.058),d*.55);
+  vec3 k=shade(c,vP,n,ng,mix(.62,.18,d));vec3 v=normalize(uEye-vP);float rim=pow(1.-max(dot(ng,v),0.),3.);vec3 a=lum(cells(vP+n*.5),vP);k+=a*rim*.055+c*.03*uNear;o=vec4(k,1.);}`;
 const VS_FULL=`in vec3 position;out vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`;
 const FS_FOG=`precision highp float;`+LIGHT+`uniform sampler2D uZ;uniform mat4 uInv;uniform float uFog,uSeed;in vec2 v;out vec4 o;
 float h(vec2 q){q=fract(q*vec2(123.34,456.21));q+=dot(q,q+45.32);return fract(q.x*q.y);}
@@ -103,7 +113,7 @@ void main(){vec2 c=v-.5;float r2=dot(c,c);vec2 u=.5+c*(1.-.05*uCam*(r2-.25));vec
   k*=1.-uFear*.35*ed;k+=(h(v*uR+fract(uT)*91.)-.5)*.055;o=vec4(k*uFade,1.);}`;
 
 const J=[[0,.848,0],[0,1.109,-.007],[0,1.591,.026],[-.222,1.48,-.043],[-.246,1.191,-.028],[.222,1.48,-.043],[.25,1.191,-.028],[-.111,.9,.004],[-.141,.509,0],[.124,.9,.004],[.141,.509,0]],PA=[-1,0,1,1,3,1,5,0,7,0,9];
-export const FILES=['surfaces.webp','heights.webp','light.webp','light-dir.webp','light-open.webp','suit-green.webp','suit-yellow.webp','survivor.json'];
+export const FILES=['surfaces.webp','heights.webp','light.webp','light-dir.webp','light-open.webp','suit-green.webp','suit-yellow.webp','survivor.json','gloves.json'];
 
 export async function makeWorld(canvas,blobs){
   const ren=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',stencil:false});ren.autoClear=false;ren.outputColorSpace=T.LinearSRGBColorSpace;
@@ -113,7 +123,7 @@ export async function makeWorld(canvas,blobs){
     const t=new T.Data3DTexture(o,NX,NY,NZ);t.format=T.RGBAFormat;t.minFilter=t.magFilter=T.LinearFilter;t.unpackAlignment=1;t.needsUpdate=true;return t};
   const[A,Hh,l,ld,lo]=await Promise.all([arr('surfaces.webp'),arr('heights.webp'),px('light.webp'),px('light-dir.webp'),px('light-open.webp')]);
   const suit=async n=>{const t=new T.Texture(await createImageBitmap(blobs[n],{colorSpaceConversion:'none'}));t.flipY=false;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=4;t.needsUpdate=true;return t};
-  const U={uL:{value:vol(l,lo)},uD:{value:vol(ld)},uWhite:{value:1},uRoom:{value:1},uRed:{value:0},uT:{value:0},uFlick:{value:new T.Vector4(0,0,1,0)},uFp:{value:[0,1,2,3].map(()=>new T.Vector4())},uFd:{value:[0,1,2,3].map(()=>new T.Vector4())},uEye:{value:new T.Vector3()},uFeet:{value:[0,1,2,3,4,5,6,7].map(()=>new T.Vector3())}};
+  const U={uL:{value:vol(l,lo)},uD:{value:vol(ld)},uWhite:{value:1},uRoom:{value:1},uRed:{value:0},uT:{value:0},uFlick:{value:new T.Vector4(0,0,1,0)},uFp:{value:[0,1,2,3].map(()=>new T.Vector4())},uFd:{value:[0,1,2,3].map(()=>new T.Vector4())},uEye:{value:new T.Vector3()},uFeet:{value:[0,1,2,3,4,5,6,7].map(()=>new T.Vector4())}};
   const mat=(vs,fs,u={},o={})=>new T.RawShaderMaterial({glslVersion:T.GLSL3,vertexShader:vs,fragmentShader:fs,uniforms:{...U,...u},...o});
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(72,1,.06,70);
   const cube=()=>{const g=new T.InstancedBufferGeometry(),b=new T.BoxGeometry(1,1,1);b.translate(.5,.5,.5);g.index=b.index;g.setAttribute('position',b.attributes.position);g.setAttribute('normal',b.attributes.normal);return g};
@@ -121,17 +131,20 @@ export async function makeWorld(canvas,blobs){
   const inst=list=>{const g=cube(),a=new Float32Array(list.length*3),b=a.slice(),m=new Float32Array(list.length*2);list.forEach((q,i)=>{a.set(q.a,i*3);b.set(q.b,i*3);m.set([q.m,q.tint],i*2)});g.setAttribute('aA',new T.InstancedBufferAttribute(a,3));g.setAttribute('aB',new T.InstancedBufferAttribute(b,3));g.setAttribute('aM',new T.InstancedBufferAttribute(m,2));g.instanceCount=list.length;return g};
   const tex={uA:{value:A},uH:{value:Hh}},one=()=>new T.Matrix4();
   add(inst(boxes.filter(b=>!b.hide)),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}}));
-  const PM={water:20,glass:21,carpet:8,metal:9};add(inst(patches.map(p=>({a:[p.x0,.001,p.z0],b:[p.x1,p.kind==='glass'?.014:.007,p.z1],m:PM[p.kind],tint:p.kind==='carpet'?.7:1}))),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}}));
+  const PM={water:20,glass:21,carpet:8,metal:9};add(inst(patches.map(p=>({a:[p.x0,p.y+.001,p.z0],b:[p.x1,p.y+(p.kind==='glass'?.014:.007),p.z1],m:PM[p.kind],tint:p.kind==='carpet'?.7:1}))),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}}));
+  // sloping rails and stair sides
+  for(const b of beams){const d=b.q.map((v,i)=>v-b.p[i]),L=Math.hypot(...d),flat=Math.hypot(d[0],d[2]),m=add(inst([{a:[0,-b.w[1]/2,-b.w[0]/2],b:[L,b.w[1]/2,b.w[0]/2],m:b.m,tint:b.tint}]),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}}));
+    m.material.uniforms.uModel.value.makeRotationY(Math.atan2(-d[2],d[0])).multiply(one().makeRotationZ(Math.atan2(d[1],flat))).setPosition(...b.p)}
   const plain=(c,g=.2,e=0)=>mat(VS_PLAIN,FS_PLAIN,{uModel:{value:one()},uC:{value:new T.Vector4(...c,g)},uEmit:{value:e}});
   // light fittings
-  const fit=lamps.map(p=>{const red=p.g==='red',room=p.g==='room',s=red?[.16,.2,.16]:room?[1.1,.05,.16]:[.5,.12,.5],m=add(new T.BoxGeometry(...s),plain(red?[1,.05,.03]:room?[.8,1,.86]:[1,.9,.72],0,1));m.material.uniforms.uModel.value.makeTranslation(p.x,p.y,p.z);
+  const fit=lamps.map(p=>{const red=p.g==='red',room=p.g==='room',s=red?[.16,.2,.16]:room?p.k<.25?[.2,.26,.2]:[1.1,.05,.16]:[.5,.12,.5],m=add(new T.BoxGeometry(...s),plain(red?[1,.05,.03]:room?[.8,1,.86]:[1,.9,.72],0,1));m.material.uniforms.uModel.value.makeTranslation(p.x,p.y,p.z);
     if(!red&&!room){const c=add(new T.CylinderGeometry(.16,.52,.36,14,1,true),plain([.05,.055,.055],.5));c.material.side=T.DoubleSide;c.material.uniforms.uModel.value.makeTranslation(p.x,p.y+.12,p.z)}return{p,m}});
   // doors
   const doorMesh=d=>{const k={metal:6,rust:6,wood:1}[d.kind],t={metal:1.1,rust:.7,wood:.45}[d.kind],x=d.axis==='x',L=[{a:x?[-.035,.01,0]:[0,.01,-.035],b:x?[.035,2.13,1.09]:[1.09,2.13,.035],m:k,tint:t}];
     for(const s of[-1,1])L.push(x?{a:[Math.min(s*.035,s*.09),.98,.94],b:[Math.max(s*.035,s*.09),1.06,1.03],m:7,tint:3}:{a:[.94,.98,Math.min(s*.035,s*.09)],b:[1.03,1.06,Math.max(s*.035,s*.09)],m:7,tint:3});
     if(d.kind!=='wood')for(const s of[-1,1])L.push(x?{a:[s*.036-.002,1.4,.35],b:[s*.036+.002,1.75,.74],m:7,tint:.4}:{a:[.35,1.4,s*.036-.002],b:[.74,1.75,s*.036+.002],m:7,tint:.4});return add(inst(L),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}}))};
   // lids, locker doors and tarps. Each returns set(v): 0 shut, 1 open
-  const lidMesh=s=>{const L=s.lid,base=one().makeRotationY(s.yaw).setPosition(s.x,0,s.z);if(L.flat)base.makeTranslation(s.x,0,s.z);
+  const lidMesh=s=>{const L=s.lid,base=one().makeRotationY(s.yaw).setPosition(s.x,s.y,s.z);if(L.flat)base.makeTranslation(s.x,s.y,s.z);
     const m=add(inst(L.parts),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}})),M=m.material.uniforms.uModel.value,a=one(),b=one();if(L.mouth)add(inst([L.mouth]),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:base.clone()}}),m);
     m.set=v=>{const e=v*v*(3-2*v);
       if(L.move==='swing')a.makeTranslation(L.hinge,0,L.out).multiply(b.makeRotationY(-1.95*e)).multiply(one().makeTranslation(-L.hinge,0,0));
@@ -145,13 +158,38 @@ export async function makeWorld(canvas,blobs){
   const chair=merge([[[.44,.05,.42],[0,.45,0]],[[.42,.4,.04],[0,.76,-.2]],...[-1,1].flatMap(a=>[[[.03,.45,.03],[a*.19,.22,.18]],[[.03,.9,.03],[a*.19,.45,-.19]]])]);
   const PG={can:[can,[.34,.33,.30],.8,.037],bottle:[bot,[.05,.09,.055],1,.039],box:[merge([[[.48,.36,.42],[0,.18,0]],[[.5,.02,.1],[0,.36,0]]]),[.20,.135,.075],.05,0],chair:[chair,[.09,.10,.105],.4,0]};
   const pmesh=kind=>{const[g,c,k,y]=PG[kind],m=add(g,plain(c,k));m.y=y;return m};
+  // heavy things you can push, built round their own middle
+  const WD=(x0,y0,z0,x1,y1,z1,m,tint=1)=>({a:[x0,y0,z0],b:[x1,y1,z1],m,tint}),MG={
+    crate:()=>{const l=[WD(-.42,.1,-.42,.42,.88,.42,1,.85)];for(const s of[-1,1]){for(const y of[.1,.79])l.push(WD(-.46,y,s*.44-.02,.46,y+.11,s*.44+.02,1,.55),WD(s*.44-.02,y,-.46,s*.44+.02,y+.11,.46,1,.55));for(const t of[-1,1])l.push(WD(s*.41-.05,.1,t*.44-.025,s*.41+.05,.9,t*.44+.025,1,.6));l.push(WD(s*.36-.06,0,-.44,s*.36+.06,.1,.44,1,.45))}l.push(WD(-.45,.88,-.45,.45,.92,.45,1,.7));return l},
+    cart:()=>{const l=[WD(-.4,.17,-.58,.4,.22,.58,6,.8)];for(const x of[-1,1])for(const z of[-1,1])l.push(WD(x*.39-.018,.2,z*.57-.018,x*.39+.018,1.5,z*.57+.018,6,.9),WD(x*.32-.025,0,z*.48-.07,x*.32+.025,.15,z*.48+.07,7,1));
+      for(let y=.42;y<1.5;y+=.21)for(const s of[-1,1])l.push(WD(s*.39-.007,y,-.57,s*.39+.007,y+.014,.57,6,.9),WD(-.39,y,s*.57-.007,.39,y+.014,s*.57+.007,6,.9));for(let z=-.38;z<.5;z+=.19)for(const s of[-1,1])l.push(WD(s*.39-.006,.22,z-.006,s*.39+.006,1.48,z+.006,6,.85));for(let x=-.2;x<.3;x+=.2)for(const s of[-1,1])l.push(WD(x-.006,.22,s*.57-.006,x+.006,1.48,s*.57+.006,6,.85));
+      l.push(WD(-.3,.22,-.5,.2,.62,-.02,1,.7),WD(-.24,.62,-.4,.12,.9,-.06,1,.55),WD(-.32,.22,.06,.3,.5,.5,8,.7));return l}};
+  const barrelG=(()=>{const p=[[0,0],[.29,0],[.3,.02],[.285,.04],[.285,.29],[.3,.31],[.285,.33],[.285,.6],[.3,.62],[.285,.64],[.285,.9],[.3,.92],[.29,.94],[.27,.93],[.27,.91],[0,.91]];return new T.LatheGeometry(p.map(q=>new T.Vector2(...q)),20)})();
+  const mover=m=>m.kind==='barrel'?add(barrelG,plain([[.045,.10,.095],[.20,.075,.03],[.12,.12,.105]][m.id%3],.5)):add(inst(MG[m.kind]()),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}}));
   const chainG=(()=>{const l=[];for(let i=0;i<34;i++)l.push([i%2?[.05,.07,.014]:[.014,.07,.05],[0,-i*.062,0]]);l.push([[.1,.16,.05],[0,-34*.062,0]]);return merge(l)})();
   // survivors
   const bin=Uint8Array.from(atob(JSON.parse(await blobs['survivor.json'].text()).data),c=>c.charCodeAt(0)).buffer,[nv,ni]=new Uint32Array(bin,0,2),D=new Float32Array(bin,8,nv*10),IX=new Uint16Array(bin,8+nv*40,ni);
   const attr=(o,s)=>{const a=new Float32Array(nv*s);for(let i=0;i<nv;i++)for(let k=0;k<s;k++)a[i*s+k]=D[i*10+o+k];return new T.BufferAttribute(a,s)};
   const at={position:attr(0,3),normal:attr(3,3),aW:attr(6,4)},bodyG=keep=>{const g=new T.BufferGeometry();for(const k in at)g.setAttribute(k,at[k]);const l=[];for(let i=0;i<ni;i+=3)if(keep(D[IX[i]*10+9],D[IX[i]*10+1]))l.push(IX[i],IX[i+1],IX[i+2]);g.setIndex(l);return g};
-  const full=bodyG(()=>true),armsG=bodyG((p,y)=>(p===1||p===2)&&y<1.5),uG={value:await suit('suit-green.webp')},uY={value:await suit('suit-yellow.webp')};
-  const body=(g=full,near=0)=>{const m=add(g,mat(VS_BODY,FS_BODY,{uG,uY,uModel:{value:one()},uB:{value:J.map(one)},uWipe:{value:-.2},uSelf:{value:near},uNear:{value:near}},{side:near?T.DoubleSide:T.FrontSide}));m.pose=(rot,root)=>{const B=m.material.uniforms.uB.value;J.forEach((j,i)=>{const r=rot[i]||[0,0,0];tm.makeRotationFromEuler(te.set(r[0],r[1],r[2],'YXZ'));tm.setPosition(j[0],j[1],j[2]);tm.multiply(t2.makeTranslation(-j[0],-j[1],-j[2]));if(PA[i]<0){tm.premultiply(t2.makeTranslation(...root))}else tm.premultiply(B[PA[i]]);B[i].copy(tm)})};return m};
+  const full=bodyG((p,y)=>!((p===1||p===2)&&y<.925)),armsG=bodyG((p,y)=>(p===1||p===2)&&y<1.62&&y>=.925),uG={value:await suit('suit-green.webp')},uY={value:await suit('suit-yellow.webp')};
+  const body=(g=full,near=0)=>{const m=add(g,mat(VS_BODY,FS_BODY,{uG,uY,uModel:{value:one()},uB:{value:J.map(one)},uWipe:{value:-.2},uSelf:{value:near},uNear:{value:near}},{side:near?T.DoubleSide:T.FrontSide}));m.gloves=[hand(1,near,m),hand(-1,near,m)];m.grip=false;m.pose=(rot,root)=>{const B=m.material.uniforms.uB.value;J.forEach((j,i)=>{const r=rot[i]||[0,0,0];tm.makeRotationFromEuler(te.set(r[0],r[1],r[2],'YXZ'));tm.setPosition(j[0],j[1],j[2]);tm.multiply(t2.makeTranslation(-j[0],-j[1],-j[2]));if(PA[i]<0){tm.premultiply(t2.makeTranslation(...root))}else tm.premultiply(B[PA[i]]);B[i].copy(tm)});
+    for(const s of[1,-1]){const g=m.gloves[s>0?0:1];HM.copy(m.material.uniforms.uModel.value).multiply(B[s>0?4:6]).multiply(t2.makeTranslation(-.268*s,.905,.005));g.show(HM,m.grip&&s>0?'grip':'rest',m.grip&&s>0)}};return m},HM=one();
+  // hands
+  const HD=JSON.parse(await blobs['gloves.json'].text()),raw=(s,A)=>new A(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),HG={1:{},[-1]:{}};
+  for(const k in HD){const h=HD[k],p=raw(h.p,Int16Array),n=raw(h.q,Int8Array),f=raw(h.f,Uint16Array);for(const s of[1,-1]){const g=new T.BufferGeometry(),P=new Float32Array(p.length),N=new Float32Array(p.length),F=f.slice();for(let i=0;i<p.length;i++){const m=i%3===0?s:1;P[i]=p[i]/1e5*m;N[i]=n[i]/127*m}if(s<0)for(let i=0;i<F.length;i+=3){const t=F[i];F[i]=F[i+1];F[i+1]=t}
+    g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('normal',new T.BufferAttribute(N,3));g.setIndex(new T.BufferAttribute(F,1));HG[s][k]=g}}
+  const torchG=(()=>{const g=new T.LatheGeometry([[0,-.07],[.016,-.07],[.018,-.066],[.018,.05],[.02,.054],[.027,.075],[.027,.105],[.024,.107],[.022,.1],[0,.1]].map(p=>new T.Vector2(...p)),16);g.rotateX(Math.PI/2);return g})();
+  /** side 1 is the right hand. Its palm faces +x in its own frame, fingers down, thumb forward. */
+  const hand=(side,near,parent)=>{const m=add(HG[side].rest,mat(VS_GLOVE,FS_GLOVE,{uModel:{value:one()},uNear:{value:near}}),parent),t=add(torchG,mat(VS_GLOVE,FS_GLOVE,{uModel:{value:one()},uNear:{value:near}}),m);t.visible=false;
+    m.show=(M,pose,torch)=>{const g=HG[side][pose];if(m.geometry!==g)m.geometry=g;m.material.uniforms.uModel.value.copy(M);t.visible=!!torch;if(torch)t.material.uniforms.uModel.value.copy(M).multiply(t2.makeTranslation(side*.038,-.078,.01))};return m};
+  const WR=new T.Vector3(-.268,.905,.005),EL=new T.Vector3(-.246,1.191,-.028);
+  /** Your own two arms, placed straight in front of the camera. h: {w: wrist, e: elbow, L: fingers, P: palm, pose} for [right,left] */
+  const ownArms=()=>{const m=body(armsG,1),G=[hand(1,1,m),hand(-1,1,m)],X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),a=one(),b=one(),A=one();for(const g of m.gloves)g.visible=false;
+    m.place=(camM,hs)=>{m.material.uniforms.uModel.value.copy(camM);const B=m.material.uniforms.uB.value;hs.forEach((h,i)=>{const s=i?-1:1;
+      Y.copy(h.L).normalize().negate();X.copy(h.P).multiplyScalar(s);X.addScaledVector(Y,-X.dot(Y)).normalize();Z.crossVectors(X,Y);A.makeBasis(X,Y,Z).setPosition(h.w);G[i].show(a.multiplyMatrices(camM,A),h.pose,h.torch);
+      // sleeve: from its place on the body to between this elbow and this wrist
+      const e0=X.set(EL.x*s,EL.y,EL.z),w0=new T.Vector3(WR.x*s,WR.y,WR.z),d0=e0.clone().sub(w0).normalize(),d1=h.e.clone().sub(h.w).normalize(),z1=Z.clone();z1.addScaledVector(d1,-z1.dot(d1)).normalize();const z0=new T.Vector3(0,0,1);z0.addScaledVector(d0,-z0.dot(d0)).normalize();
+      a.makeBasis(new T.Vector3().crossVectors(d0,z0),d0,z0).setPosition(w0).invert();b.makeBasis(new T.Vector3().crossVectors(d1,z1),d1,z1).setPosition(h.w);B[i?6:4].multiplyMatrices(b,a);B[i?5:3].copy(B[i?6:4])})};return m};
   const tm=one(),t2=one(),te=new T.Euler();
   // dust in the light
   const dustN=420,dg=new T.BufferGeometry(),dp=new Float32Array(dustN*3).map(()=>Math.random());dg.setAttribute('position',new T.BufferAttribute(dp,3));
@@ -177,7 +215,7 @@ export async function makeWorld(canvas,blobs){
     swap(fog,1/fog.width,0,fog2);swap(fog2,0,1/fog.height,fog);swap(main,1.6/b1.width,0,b1,1.1);swap(b1,0,1.6/b1.height,b2);swap(b2,3/b1.width,0,b1);swap(b1,0,3/b1.height,b2);
     const u=mOut.uniforms;u.uI.value=main.texture;u.uF.value=fog.texture;u.uBl.value=b2.texture;u.uR.value.set(W,H);pass(mOut,null);
   }
-  return{T,U,cam,feet:(i,x,z,k)=>U.uFeet.value[i].set(x,z,k),scene,out:mOut.uniforms,fog:mFog.uniforms.uFog,draw,body,arms:()=>body(armsG,1),door:doorMesh,lid:lidMesh,prop:pmesh,chain:()=>add(chainG,plain([.12,.11,.10],.6)),
+  return{T,U,cam,feet:(i,x,z,k,y=0)=>U.uFeet.value[i].set(x,z,k,y),scene,out:mOut.uniforms,fog:mFog.uniforms.uFog,draw,body,arms:ownArms,V3:T.Vector3,door:doorMesh,mover,lid:lidMesh,prop:pmesh,chain:()=>add(chainG,plain([.12,.11,.10],.6)),
     set scale(v){scale=v},get scale(){return scale},compile:()=>{size();ren.compile(scene,cam)},dispose:()=>{scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});ren.dispose();ren.forceContextLoss()}};
 }
 /** Where every joint goes for someone moving like this. */
