@@ -2,12 +2,15 @@ name: Build the apps
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['app/**', 'tools/**', '.github/**', 'install.*']
   workflow_dispatch:
 permissions:
   contents: write
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - {os: macos-latest, platform: darwin, arch: arm64, file: hide-and-hunt-mac.zip}
@@ -32,19 +35,32 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: {name: "${{ matrix.file }}", path: "${{ matrix.file }}*"}
 
+  # A push to main only checks that everything builds, unless this version's release is still waiting for its apps
+  wanted:
+    runs-on: ubuntu-latest
+    outputs: {tag: "${{ steps.look.outputs.tag }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: look
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"; exit; fi
+          TAG="v$(node -p "require('./game/version.json').version")"
+          if HAVE=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null) && ! grep -q windows <<< "$HAVE"; then echo "tag=$TAG" >> "$GITHUB_OUTPUT"; fi
+
   release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: build
+    if: needs.wanted.outputs.tag != ''
+    needs: [build, wanted]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: {path: files, merge-multiple: true}
-      - env: {GH_TOKEN: "${{ github.token }}"}
+      - env: {GH_TOKEN: "${{ github.token }}", TAG: "${{ needs.wanted.outputs.tag }}"}
         run: |
           # publishing the release on GitHub is what starts this, so it normally exists already
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Hide and Hunt ${GITHUB_REF_NAME#v}" --notes "$(node -p "require('./game/version.json').notes")"
-          gh release upload "$GITHUB_REF_NAME" files/* --clobber
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Hide and Hunt ${TAG#v}" --notes "$(node -p "require('./game/version.json').notes")"
+          gh release upload "$TAG" files/* --clobber
 
   # Run the real install commands on clean computers, then open the game
   try-mac:
