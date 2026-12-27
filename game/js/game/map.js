@@ -31,6 +31,8 @@ door('x',41,2.5,'metal','back corridor');door('x',41,14.5,'wood','back corridor'
 
 // ---------- shelving ----------
 const LEVEL=[1.5,3.25,5,6.75],BAY=3,DEEP=1.2;
+// `lid` is the part that opens: boxes in the spot's own frame (z points out of it), and how it moves
+const P=(x0,y0,z0,x1,y1,z1,m,tint=1)=>({a:[x0,y0,z0],b:[x1,y1,z1],m,tint});
 const spot=(type,x,z,ex,ez,yaw,name,o={})=>spots.push({id:spots.length,type,x,z,ex,ez,yaw,name,y:o.y??1.25,...o});
 function crate(x,y,z,w,h,d,tint){deco(x-w/2,y,z-d/2,x+w/2,y+.13,z+d/2,M.wood,.6);deco(x-w/2+.03,y+.13,z-d/2+.03,x+w/2-.03,y+.13+h,z+d/2-.03,M.wood,tint)}
 function rack(x0,z0,n,plan,face){
@@ -48,8 +50,8 @@ function rack(x0,z0,n,plan,face){
     if(kind==='F'){box(a,0,z0+.04,b,1.36,z1-.04,M.wood,{hide:true});for(const s of[-.72,.72]){crate(c+s,0,zc,1.36,pick(.85,1.1),1.12,pick(.65,1.1))}}
     if(kind==='H'){                                     // a bay with a tarp over it: somewhere to hide
       const s=face,zf=s>0?z1-.05:z0+.05;box(a,0,z0+.02,b,1.36,z1-.02,M.cloth,{hide:true});
-      deco(a,.02,zf-.02,b,1.38,zf+.02,M.cloth);deco(a,.02,(s>0?z0:z1)-.02,b,1.38,(s>0?z0:z1)+.02,M.cloth,.8);
-      spot('tarp',c,zc,c,s>0?z1+.5:z0-.5,s>0?0:Math.PI,'under the tarp',{y:.72});
+      deco(a,.02,(s>0?z0:z1)-.02,b,1.38,(s>0?z0:z1)+.02,M.cloth,.8);
+      spot('tarp',c,zc,c,s>0?z1+.5:z0-.5,s>0?0:Math.PI,'under the tarp',{y:.72,lid:{move:'roll',top:1.4,parts:[P(-1.44,.02,.53,1.44,1.38,.57,M.cloth)]}});
     }
     // 'E' stays empty: crouch and crawl straight through to the next aisle
   }
@@ -68,7 +70,7 @@ stack(1.1,1.2,1.6,1.4,1.7);stack(16.5,1,1.5,1.3,2);stack(32.6,1.2,1.4,1.5,1.6);s
 // open crates you can climb into
 for(const[x,z,ex,ez]of[[7.5,1.3,7.5,2.5],[24.5,28.7,24.5,27.6],[32.8,9.9,31.8,9.9],[1,20,2,20]]){
   box(x-.62,0,z-.52,x+.62,1.02,z+.52,M.wood,{hide:true});for(const s of[-1,1]){deco(x+s*.6-.03,.05,z-.5,x+s*.6+.03,1.02,z+.5,M.wood,.9);deco(x-.6,.05,z+s*.5-.03,x+.6,1.02,z+s*.5+.03,M.wood,.9)}deco(x-.6,.02,z-.5,x+.6,.08,z+.5,M.wood,.5);
-  deco(x-.66,1.02,z-.56,x+.42,1.07,z+.56,M.wood,.8);spot('crate',x,z,ex,ez,Math.atan2(ex-x,ez-z),'inside the crate',{y:.85});
+  spot('crate',x,z,ex,ez,Math.atan2(ex-x,ez-z),'inside the crate',{y:.85,lid:{move:'slide',flat:true,parts:[P(-.66,1.02,-.56,.66,1.07,.56,M.wood,.8)]}});
 }
 // forklift, long dead
 box(28.6,.25,14.1,31,1.0,15.4,M.orange,{tint:.9});box(29.2,1.0,14.2,30.4,2.05,15.3,M.steel,{hide:true,block:false});for(const x of[29.2,30.4])for(const z of[14.2,15.3])deco(x-.04,1,z-.04,x+.04,2.1,z+.04,M.steel);deco(29.1,2.08,14.1,30.5,2.14,15.4,M.steel);
@@ -76,10 +78,9 @@ for(const z of[14.3,15.1])deco(27.2,.08,z-.06,28.6,.14,z+.06,M.steel);for(const 
 
 // ---------- rooms ----------
 const locker=(x,z,yaw,ex,ez,name='in the locker')=>{const along=Math.abs(Math.cos(yaw))>.5,w=along?.3:.28,d=along?.28:.3;
-  box(x-w,0,z-d,x+w,1.95,z+d,M.steel,{tint:pick(.8,1.15)});const fx=Math.round(Math.sin(yaw)),fz=Math.round(Math.cos(yaw));
-  for(let k=0;k<4;k++){const y=1.55+k*.06;deco(x+fx*(w+.003)-(fz?.17:.004),y,z+fz*(d+.003)-(fx?.17:.004),x+fx*(w+.003)+(fz?.17:.004),y+.022,z+fz*(d+.003)+(fx?.17:.004),M.roof,.2)}
-  deco(x+fx*(w+.01)-(fz?-.18:.012),.95,z+fz*(d+.01)-(fx?-.18:.012),x+fx*(w+.01)+(fz?.21:.012),1.08,z+fz*(d+.01)+(fx?.21:.012),M.roof,1);
-  spot('locker',x,z,ex,ez,yaw,name,{y:1.5})};
+  box(x-w,0,z-d,x+w,1.95,z+d,M.steel,{tint:pick(.8,1.15)});
+  const parts=[P(-.285,.06,0,.285,1.9,.022,M.steel,1),P(.17,.95,.022,.2,1.09,.05,M.roof,3)];for(let k=0;k<4;k++)parts.push(P(-.17,1.55+k*.06,.02,.17,1.572+k*.06,.026,M.roof,.2));
+  spot('locker',x,z,ex,ez,yaw,name,{y:1.5,lid:{move:'swing',hinge:-.285,out:.284,mouth:P(-.27,.07,.281,.27,1.88,.283,M.roof,.06),parts}})};
 for(const x of[35.2,35.82,36.44,38.6,39.22,39.84])locker(x,.32,0,x,1.15);
 for(const x of[36,36.62,39.1])locker(x,8.58,Math.PI,x,7.7);
 box(36.2,0,4,39.6,.46,4.5,M.wood,{block:false});for(const x of[36.4,39.4])deco(x-.05,0,4.05,x+.05,.42,4.45,M.steel);
@@ -97,7 +98,7 @@ for(const[y,z]of[[2.5,17.3],[2.75,17.45],[2.3,17.2]])deco(34.1,y,z-.07,40.9,y+.1
 box(39.7,0,17.2,40.8,1.2,18,M.steel);
 // loading dock
 box(36,0,29.2,43,3,30,M.corrugated,{tint:.8});deco(36.6,0,29.14,42.4,2.8,29.2,M.steel,.9);
-for(const[x,z,ex,ez]of[[35.2,29.2,35.2,27.9],[43.2,25.2,42,25.2]]){box(x-.75,0,z-.55,x+.75,1.15,z+.55,M.teal,{tint:.9});deco(x-.8,1.15,z-.6,x+.8,1.2,z+.6,M.roof,1.3);spot('bin',x,z,ex,ez,Math.atan2(ex-x,ez-z),'in the dumpster',{y:.95})}
+for(const[x,z,ex,ez]of[[35.2,29.2,35.2,27.9],[43.2,25.2,42,25.2]]){box(x-.75,0,z-.55,x+.75,1.15,z+.55,M.teal,{tint:.9});const side=Math.abs(ex-x)>Math.abs(ez-z),W=side?.6:.8,D=side?.8:.6;spot('bin',x,z,ex,ez,Math.atan2(ex-x,ez-z),'in the dumpster',{y:.95,lid:{move:'lift',back:-D,up:1.155,mouth:P(-W+.09,1.151,-D+.09,W-.09,1.154,D-.09,M.roof,.05),parts:[P(-W,0,0,W,.05,2*D,M.roof,1.3)]}})}
 stack(39,25,1.5,1.2,1.2);
 
 // ---------- floors that give you away ----------

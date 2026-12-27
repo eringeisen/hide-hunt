@@ -1,6 +1,6 @@
 # Hide and Hunt server
 
-Serves the game and keeps player accounts. It needs Node 22.13 or newer and no other packages.
+Serves the game and keeps player accounts. It needs Node 22.13 or newer and one package: run `npm ci` in this folder first. The `Dockerfile` in the main folder sets it all up. When it is running, put its address in `game/online.json` and release a new version.
 
 Try it on a computer: run `npm start`, then open http://localhost:3000
 

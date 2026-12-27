@@ -1,5 +1,5 @@
 // Join, log in, reset, and the waiting room.
-import{accounts,RULES}from'./accounts.js';
+import{accounts,RULES,onlineGame}from'./accounts.js';
 const $=i=>document.getElementById(i),root=document.documentElement,online=accounts.kind==='server';
 const VIEWS={
   join:{head:'Create your account',fields:['name','email','password'],go:'Create account',links:['login']},
@@ -8,7 +8,7 @@ const VIEWS={
     :{head:'Forgot your password?',note:'Reset emails start when the game goes online. In this preview, you can remove the account from this device and create it again.',fields:['email'],go:'Remove account from this device',links:['login']},
   reset:{head:'Set a new password',fields:['password'],go:'Save and log in',links:['login']}};
 const LINKS={login:'I already have an account',join:'Create an account',forgot:'Forgot password?'};
-let enter=()=>{};export const onEnter=f=>{enter=f};
+let enter=()=>{};let after=null;export const onEnter=f=>{enter=f},who=()=>player,logIn=then=>{after=then;show('login')};
 let view='',player=null,busy=false,token='',ask=0;
 
 const err=(f,m='')=>{const e=$(f+'-err');e.textContent=m;$(f).setAttribute('aria-invalid',!!m)};
@@ -48,13 +48,13 @@ $('form').onsubmit=async e=>{
     }else{
       player=view==='join'?await accounts.join(d):view==='login'?await accounts.login({email:d.email,password:d.password}):await accounts.reset(token,d.password);
       if(token){token='';history.replaceState(null,'',location.pathname)}
-      $('password').value='';label();show('');enter(player);
+      $('password').value='';label();show('');if(after){const f=after;after=null;f()}else enter(player,onlineGame('public'));
     }
   }catch(x){say();if(x.field&&V.fields.includes(x.field)){err(x.field,x.message);$(x.field).focus()}else say(x.message||'Something went wrong. Try again.')}
   busy=false;$('form-go').disabled=false;
 };
-$('do-join').onclick=()=>show('join');$('do-login').onclick=()=>show('login');$('do-back').onclick=()=>enter(player);
-$('close').onclick=()=>show('');
+$('do-join').onclick=()=>show('join');$('do-login').onclick=()=>show('login');$('do-back').onclick=()=>enter(player,onlineGame('public'));$('do-alone').hidden=!online;$('do-alone').onclick=()=>enter(player||{name:'Survivor'},null);
+$('close').onclick=()=>{after=null;show('')};
 $('leave').onclick=async()=>{try{await accounts.leave()}catch{}player=null;label();show('')};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&root.dataset.mode==='home'&&root.dataset.panel)show('')});
 

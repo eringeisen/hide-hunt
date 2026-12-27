@@ -130,6 +130,15 @@ export async function makeWorld(canvas,blobs){
   const doorMesh=d=>{const k={metal:6,rust:6,wood:1}[d.kind],t={metal:1.1,rust:.7,wood:.45}[d.kind],x=d.axis==='x',L=[{a:x?[-.035,.01,0]:[0,.01,-.035],b:x?[.035,2.13,1.09]:[1.09,2.13,.035],m:k,tint:t}];
     for(const s of[-1,1])L.push(x?{a:[Math.min(s*.035,s*.09),.98,.94],b:[Math.max(s*.035,s*.09),1.06,1.03],m:7,tint:3}:{a:[.94,.98,Math.min(s*.035,s*.09)],b:[1.03,1.06,Math.max(s*.035,s*.09)],m:7,tint:3});
     if(d.kind!=='wood')for(const s of[-1,1])L.push(x?{a:[s*.036-.002,1.4,.35],b:[s*.036+.002,1.75,.74],m:7,tint:.4}:{a:[.35,1.4,s*.036-.002],b:[.74,1.75,s*.036+.002],m:7,tint:.4});return add(inst(L),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}}))};
+  // lids, locker doors and tarps. Each returns set(v): 0 shut, 1 open
+  const lidMesh=s=>{const L=s.lid,base=one().makeRotationY(s.yaw).setPosition(s.x,0,s.z);if(L.flat)base.makeTranslation(s.x,0,s.z);
+    const m=add(inst(L.parts),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:one()}})),M=m.material.uniforms.uModel.value,a=one(),b=one();if(L.mouth)add(inst([L.mouth]),mat(VS_BOX,FS_BOX,{...tex,uModel:{value:base.clone()}}),m);
+    m.set=v=>{const e=v*v*(3-2*v);
+      if(L.move==='swing')a.makeTranslation(L.hinge,0,L.out).multiply(b.makeRotationY(-1.95*e)).multiply(one().makeTranslation(-L.hinge,0,0));
+      else if(L.move==='slide')a.makeTranslation(-.62*e,.0,.05*e).multiply(b.makeRotationY(.16*e));
+      else if(L.move==='lift')a.makeTranslation(0,L.up,L.back).multiply(b.makeRotationX(-1.75*e));
+      else a.makeTranslation(0,L.top,0).multiply(b.makeScale(1,1-.84*e,1+2.2*e)).multiply(one().makeTranslation(0,-L.top,-.55*2.2*e/(1+2.2*e)));
+      M.multiplyMatrices(base,a)};m.set(0);return m};
   // loose things
   const merge=l=>{const g=new T.BufferGeometry(),p=[],n=[],ix=[];let o=0;for(const[s,t]of l){const b=new T.BoxGeometry(...s);b.translate(...t);p.push(...b.attributes.position.array);n.push(...b.attributes.normal.array);ix.push(...[...b.index.array].map(i=>i+o));o+=24}g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setIndex(ix);return g};
   const can=new T.CylinderGeometry(.036,.036,.115,14),bot=new T.LatheGeometry([[0,-.13],[.036,-.13],[.038,.03],[.014,.075],[.013,.13],[0,.13]].map(p=>new T.Vector2(...p)),12);can.rotateZ(Math.PI/2);bot.rotateZ(Math.PI/2);
@@ -168,7 +177,7 @@ export async function makeWorld(canvas,blobs){
     swap(fog,1/fog.width,0,fog2);swap(fog2,0,1/fog.height,fog);swap(main,1.6/b1.width,0,b1,1.1);swap(b1,0,1.6/b1.height,b2);swap(b2,3/b1.width,0,b1);swap(b1,0,3/b1.height,b2);
     const u=mOut.uniforms;u.uI.value=main.texture;u.uF.value=fog.texture;u.uBl.value=b2.texture;u.uR.value.set(W,H);pass(mOut,null);
   }
-  return{T,U,cam,feet:(i,x,z,k)=>U.uFeet.value[i].set(x,z,k),scene,out:mOut.uniforms,fog:mFog.uniforms.uFog,draw,body,arms:()=>body(armsG,1),door:doorMesh,prop:pmesh,chain:()=>add(chainG,plain([.12,.11,.10],.6)),
+  return{T,U,cam,feet:(i,x,z,k)=>U.uFeet.value[i].set(x,z,k),scene,out:mOut.uniforms,fog:mFog.uniforms.uFog,draw,body,arms:()=>body(armsG,1),door:doorMesh,lid:lidMesh,prop:pmesh,chain:()=>add(chainG,plain([.12,.11,.10],.6)),
     set scale(v){scale=v},get scale(){return scale},compile:()=>{size();ren.compile(scene,cam)},dispose:()=>{scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});ren.dispose();ren.forceContextLoss()}};
 }
 /** Where every joint goes for someone moving like this. */

@@ -1,8 +1,8 @@
 {
- "version": "0.2.0",
+ "version": "0.3.0",
  "shell": 1,
- "repo": "",
- "notes": "Sound, playing together on one network, and updates",
+ "repo": "eringeisen/hide-hunt",
+ "notes": "Real recorded footsteps, doors and lockers. Doors and lids stay open until someone shuts them. E opens and shuts, hold E to hide. Online games.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -17,60 +17,64 @@
    "sha256": "18762301c735bc1470966ae2bc2ad04eeb916e8f40914d2bb2030a71b248be3f"
   },
   "index.html": {
-   "size": 23962,
-   "sha256": "66313f571e3aabe59b266addedddf6964e6ce4aa69db4f339604940dc8df279e"
+   "size": 25147,
+   "sha256": "2df4d44ef83fd157dab588eec0b6a21b72a0a9381507ae2e29689d3112f28935"
   },
   "js/accounts.js": {
-   "size": 3626,
-   "sha256": "1aee053902802b557843c0f21c81fa8c26b0f90ade716aba93e877e18a4c59c4"
+   "size": 5106,
+   "sha256": "86366d1d09566e369da8dcc3b1a8eb4b842523ad5c8705e08071f5b788832d84"
   },
   "js/game/keys.js": {
-   "size": 3488,
-   "sha256": "b31397fb95221c047effa88851cbc56801fc745403d962df01342a719b84ba94"
+   "size": 3499,
+   "sha256": "e9b4b4b1b9f1eb17b81e35ada41a495cec32a632a2c43dd53d5908800a162f05"
   },
   "js/game/map.js": {
-   "size": 10812,
-   "sha256": "8e208bbecc2b8d8b9b213a4109bc56589f0491d9d12550068d4193f167bd700f"
+   "size": 11095,
+   "sha256": "9874439a721a91272d8fa86fcf6705bd4b3d3b5ceb7909351bea382c7b6c8970"
   },
   "js/game/match.js": {
-   "size": 5165,
-   "sha256": "38383e20409d78b28dce39208b326e73f55a7d50c399a28917662a697001bdec"
+   "size": 5445,
+   "sha256": "d0a6e6c1c0b0ffc184f81c09959785e17de830a85901aa99d1a260e46ae795b8"
   },
   "js/game/net.js": {
-   "size": 6238,
-   "sha256": "8ae7f98bc99a612c5044f85043b21591372b975783b7e42ab3096bb22816dc8a"
+   "size": 7623,
+   "sha256": "d790817a31e08d60e266d6a8b5478720bb92cb1147ff714773f678a9da915a51"
   },
   "js/game/play.js": {
-   "size": 22569,
-   "sha256": "992d05b8af8c81f370995a2f0d943be54d59afda5c82cb02bee46d3fab670d3e"
+   "size": 22920,
+   "sha256": "caf7d551c567ae99cb4992776c2818c86157c72470934724654f8df4f94dff8b"
   },
   "js/game/render.js": {
-   "size": 23989,
-   "sha256": "b3ce95cb1c0b950fba702263965c81bdee578df02d7f06cc8ab70325b9f63e20"
+   "size": 25002,
+   "sha256": "5ecb4f734cfde75fbaf961f89b32752cdd4515da69b543792647d75fc2544736"
+  },
+  "js/game/sfxmap.js": {
+   "size": 1871,
+   "sha256": "4ee4dd994c8682c21abcd36d0ab9aac2b00025793883641d7e47e6eba9d5dcec"
   },
   "js/game/sim.js": {
-   "size": 24810,
-   "sha256": "e4be300ebb878b4eec06ba443c58bf4979d147780cc6a256e54f7a7a139c17ee"
+   "size": 26108,
+   "sha256": "3c6bce448030e6a5d415f03dc6415e05a9cd50800c3661bd76bdf49399fb65e5"
   },
   "js/game/sounds.js": {
-   "size": 7591,
-   "sha256": "ec3d1a3156ad4f6896b7b8280fb2e383ba42ec82847671033196bba8acbb2dcb"
+   "size": 4666,
+   "sha256": "da06aed09fffb490cf0a84c1ca40eaf2a6b8f627ef1617d645ee802acdb2257c"
   },
   "js/join.js": {
-   "size": 5402,
-   "sha256": "7f55470bd4ee08987349831f5a5ead9ca01b0278c6d1af9ca03132a7fc936669"
+   "size": 5674,
+   "sha256": "e0712d5d8fff16c16f9a28c0c06c06ec940b2e4d0cfe7382065127092ddef7b8"
   },
   "js/lan.js": {
-   "size": 3301,
-   "sha256": "b99934292825518b82ed85342a4f81453cb13c57be068d40a2c2881c5e02af1f"
+   "size": 3962,
+   "sha256": "de275bbd8a1ed176e55847d4ea3d2c4034fc72fc0de21b1875bc0b5440acceb3"
   },
   "js/main.js": {
-   "size": 12225,
-   "sha256": "8a0c5e71115d6d6656f385235337a544116ea3afa518cc37a44e10afdd4e99e9"
+   "size": 12278,
+   "sha256": "01b8763096899a5c7bb23801b1c3ff316150c030f2196a429bb13db98bae6cb7"
   },
   "js/sound.js": {
-   "size": 5792,
-   "sha256": "04a2c593f5c4343f99706d5020543cc8d4b224eb053a5eb39620076ee88ba5cc"
+   "size": 5931,
+   "sha256": "b35f0ec01c2d76c89dc5931f1d420e918a2cfb8d405f4f57e67f429c253dd078"
   },
   "js/stage.js": {
    "size": 6143,
@@ -99,6 +103,14 @@
   "media/plant.webp": {
    "size": 260032,
    "sha256": "cc8cb5feb5226dab6d069ff8403fcc8ef2ed1a0db18c9623ffa3a34e5db87177"
+  },
+  "media/sfx/CREDITS.txt": {
+   "size": 594,
+   "sha256": "e05e04c1023b19aa493da8b221848e257ed17ea302f0477502614ee7ec8cedb5"
+  },
+  "media/sfx/set.mp3": {
+   "size": 1964453,
+   "sha256": "a5beb826f5007dde019274c27ffdcf475af550cce59c81b35ac0c9ffa12db7e0"
   },
   "media/street-depth.webp": {
    "size": 3798,
@@ -203,6 +215,10 @@
   "media/worn.webp": {
    "size": 24816,
    "sha256": "c88ddb87518a6344d45d15b7e3685221e331c9b4dd13af46b7f7f7b2b6aef61e"
+  },
+  "online.json": {
+   "size": 15,
+   "sha256": "6944d05dd64bfa9d41913c03cf09a859a35607b8812367faa64ceb2bdcbcbeba"
   }
  }
 }

@@ -2,7 +2,7 @@
 export const ACTIONS=[ // name, words, usual key, shown on screen while playing
   ['f','Forward','KeyW'],['b','Back','KeyS'],['l','Left','KeyA'],['r','Right','KeyD'],
   ['run','Run','ShiftLeft','Run'],['walk','Walk quietly','AltLeft','Quiet'],['crouch','Crouch','KeyC','Crouch'],['jump','Jump','Space','Jump'],
-  ['leanl','Lean left','KeyQ','Lean'],['leanr','Lean right','KeyR','Lean'],['use','Use, hide, open, search','KeyE','Use'],['torch','Torch (hunters)','KeyF','Torch'],['who','See who is left (hold)','Tab','Players'],['help','Show or hide the keys','KeyH']];
+  ['leanl','Lean left','KeyQ','Lean'],['leanr','Lean right','KeyR','Lean'],['use','Open or shut. Hold to hide inside','KeyE','Open'],['torch','Torch (hunters)','KeyF','Torch'],['who','See who is left (hold)','Tab','Players'],['help','Show or hide the keys','KeyH']];
 const SAVE='hh-keys',usual=()=>Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]]));
 let bind=usual();try{const s=JSON.parse(localStorage.getItem(SAVE)||'{}');for(const a in bind)if(typeof s[a]==='string')bind[a]=s[a]}catch{}
 const keep=()=>{try{localStorage.setItem(SAVE,JSON.stringify(bind))}catch{}};

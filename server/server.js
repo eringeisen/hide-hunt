@@ -1,9 +1,11 @@
 // Hide and Hunt game server: serves the game and keeps player accounts.
-// Needs Node 22.13 or newer and nothing else. Settings are in README.md.
+// It also runs the online rounds (arena.js). Needs Node 22.13 or newer. Settings are in README.md.
 import http from'node:http';import fs from'node:fs';import path from'node:path';import crypto from'node:crypto';
-import{promisify}from'node:util';import{DatabaseSync}from'node:sqlite';
-const env=process.env,PORT=+env.PORT||3000,HERE=import.meta.dirname,WEB=path.join(HERE,'public');
-const BASE=(env.BASE_URL||`http://localhost:${PORT}`).replace(/\/$/,''),SECURE=BASE.startsWith('https:'),ORIGIN=new URL(BASE).origin;
+import{promisify}from'node:util';import{makeArena}from'./arena.js';import{DatabaseSync}from'node:sqlite';
+const env=process.env,PORT=+env.PORT||3000,HERE=import.meta.dirname,WEB=fs.existsSync(path.join(HERE,'public'))?path.join(HERE,'public'):path.join(HERE,'..','game');
+const BASE=(env.BASE_URL||(env.RAILWAY_PUBLIC_DOMAIN&&'https://'+env.RAILWAY_PUBLIC_DOMAIN)||env.RENDER_EXTERNAL_URL||`http://localhost:${PORT}`).replace(/\/$/,''),SECURE=BASE.startsWith('https:'),ORIGIN=new URL(BASE).origin;
+// The desktop app's own window. It can't use cookies here, so it carries a token instead.
+const APP=new Set([47801,47811,47821].map(p=>'http://127.0.0.1:'+p)),known=o=>o===ORIGIN||APP.has(o);
 const DAY=864e5,scrypt=promisify(crypto.scrypt),SC={N:131072,r:8,p:1,maxmem:256*1024*1024};
 
 fs.mkdirSync(env.DATA_DIR||path.join(HERE,'data'),{recursive:true});
@@ -32,11 +34,13 @@ const nameOf=v=>{v=text(v,'name').trim();if(!/^[A-Za-z0-9_-]{3,16}$/.test(v))thr
 const mailOf=v=>{v=text(v,'email').trim();if(v.length>254||!/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(v))throw new Oops(400,'Enter a full email address, like name@example.com','email');return v};
 const passOf=v=>{v=text(v,'password');if(v.length<8)throw new Oops(400,'Use at least 8 characters','password');if(v.length>128)throw new Oops(400,'Use 128 characters or fewer','password');return v};
 
+const bearer=q=>/^Bearer ([0-9a-f]{64})$/.exec(q.headers.authorization||'')?.[1];
 const COOKIE=(SECURE?'__Host-':'')+'hh',tokenOf=q=>q.headers.cookie?.split(/;\s*/).find(c=>c.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);
 const bake=(s,v,age)=>s.setHeader('Set-Cookie',`${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${SECURE?'; Secure':''}`);
-function open(s,p){const t=rnd();run('INSERT INTO sessions VALUES(?,?,?)',sha(t),p.id,Date.now()+30*DAY);bake(s,t,30*86400);return{player:{name:p.name}}}
+function open(s,p){const t=rnd();run('INSERT INTO sessions VALUES(?,?,?)',sha(t),p.id,Date.now()+30*DAY);if(s.app)return{player:{name:p.name},token:t};bake(s,t,30*86400);return{player:{name:p.name}}}
 // The one way any part of the game should find out who is asking
-export const whoIs=q=>{const t=tokenOf(q);return t?one('SELECT p.id,p.name FROM sessions s JOIN players p ON p.id=s.player WHERE s.hash=? AND s.expires>?',sha(t),Date.now()):undefined};
+const byToken=t=>t?one('SELECT p.id,p.name FROM sessions s JOIN players p ON p.id=s.player WHERE s.hash=? AND s.expires>?',sha(t),Date.now()):undefined;
+export const whoIs=q=>byToken(bearer(q)||tokenOf(q));
 
 async function mail(to,link){
   const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},
@@ -44,6 +48,7 @@ async function mail(to,link){
   if(!r.ok)console.error('Reset email failed',r.status)}
 
 const api={
+  'GET health':()=>({ok:true,...arena.stats()}),
   'GET me':q=>{const p=whoIs(q);return{player:p?{name:p.name}:null}},
   'GET name':(q,s,b,u)=>{limit('name'+ipOf(q),120,5);return{free:!one('SELECT 1 FROM players WHERE name=?',nameOf(u.searchParams.get('n')))}},
   'POST join':async(q,s,b)=>{
@@ -60,7 +65,7 @@ const api={
     const p=one('SELECT * FROM players WHERE email=?',email);
     if(!await okPw(pw,p?.pass||DUMMY)||!p)throw new Oops(401,'Email or password doesn’t match');
     hits.delete('login:'+email.toLowerCase());return open(s,p)},
-  'POST logout':(q,s)=>{const t=tokenOf(q);if(t)run('DELETE FROM sessions WHERE hash=?',sha(t));bake(s,'',0);return{}},
+  'POST logout':(q,s)=>{const t=bearer(q)||tokenOf(q);if(t)run('DELETE FROM sessions WHERE hash=?',sha(t));bake(s,'',0);return{}},
   'POST forgot':(q,s,b)=>{
     if(!env.RESEND_API_KEY||!env.MAIL_FROM)throw new Oops(503,'Password emails aren’t set up yet');
     const email=mailOf(b.email);limit('forgot'+ipOf(q),10,60);limit('forgot:'+email.toLowerCase(),3,60);
@@ -76,7 +81,7 @@ const api={
 };
 
 const TYPE={html:'text/html; charset=utf-8',js:'text/javascript',webp:'image/webp',mp4:'video/mp4',woff2:'font/woff2',mp3:'audio/mpeg',json:'application/json'};
-const CSP="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+const CSP="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 async function body(q){if(!/^application\/json\b/.test(q.headers['content-type']||''))throw new Oops(415,'Send JSON');
   let n=0;const c=[];for await(const d of q){if((n+=d.length)>4096)throw new Oops(413,'Too much data');c.push(d)}
   try{const v=JSON.parse(Buffer.concat(c));if(v&&typeof v==='object')return v}catch{}throw new Oops(400,'Send JSON')}
@@ -86,8 +91,9 @@ const srv=http.createServer(async(q,s)=>{
   try{
     const u=new URL(q.url,'http://x');
     if(u.pathname.startsWith('/api/')){
+      const from=q.headers.origin;if(APP.has(from)){s.app=true;s.setHeader('Access-Control-Allow-Origin',from);s.setHeader('Vary','Origin');s.setHeader('Access-Control-Allow-Headers','content-type, authorization');if(q.method==='OPTIONS')return s.writeHead(204,{'Access-Control-Max-Age':'600'}).end()}
       const f=Object.hasOwn(api,q.method+' '+u.pathname.slice(5))&&api[q.method+' '+u.pathname.slice(5)];if(!f)return json(404,{error:'Not found'});
-      if(q.method==='POST'&&q.headers.origin&&q.headers.origin!==ORIGIN)throw new Oops(403,'Open the game from its own address');
+      if(q.method==='POST'&&from&&!known(from))throw new Oops(403,'Open the game from its own address');
       return json(200,await f(q,s,q.method==='POST'?await body(q):null,u))}
     if(q.method!=='GET'&&q.method!=='HEAD')return json(405,{error:'Not allowed'});
     const file=path.normalize(path.join(WEB,decodeURIComponent(u.pathname==='/'?'/index.html':u.pathname))),ext=path.extname(file).slice(1);
@@ -96,4 +102,5 @@ const srv=http.createServer(async(q,s)=>{
     s.writeHead(200,{'Content-Type':TYPE[ext],'Content-Length':d.length,'Cache-Control':/^(html|js)$/.test(ext)?'no-cache':'public, max-age=86400'});s.end(q.method==='HEAD'?undefined:d);
   }catch(e){if(e instanceof Oops)return json(e.code,{error:e.message,field:e.field});if(e instanceof URIError)return json(400,{error:'Bad address'});console.error(e);json(500,{error:'Something went wrong. Try again.'})}
 });
+const arena=await makeArena({web:WEB,srv,whoIs,byToken,known,ipOf});
 srv.listen(PORT,()=>console.log(`Hide and Hunt is running at ${BASE}`));

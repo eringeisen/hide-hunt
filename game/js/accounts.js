@@ -8,14 +8,20 @@ const RULES={
 };
 const fail=(message,field)=>Object.assign(new Error(message),{field});
 
-function server(){
+/** base is '' on the game's own website, where a cookie remembers you. The app keeps a token instead. */
+function server(base){
+  const KEY='hh-online',app=!!base;let saved={};if(app)try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
+  const keep=d=>{if(app&&d.token){saved={token:d.token,name:d.player.name};try{localStorage.setItem(KEY,JSON.stringify(saved))}catch{}}return d.player};
   const call=async(path,body)=>{
-    let r;try{r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})}
-    catch{throw fail('Can’t reach the game server. Check your connection and try again.')}
+    let r;try{r=await fetch(base+'/api/'+path,{method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(saved.token?{Authorization:'Bearer '+saved.token}:{})},...(body?{body:JSON.stringify(body)}:{})})}
+    catch{throw Object.assign(fail('Can’t reach the game server. Check your connection and try again.'),{offline:true})}
     const d=await r.json().catch(()=>({}));if(!r.ok)throw fail(d.error||'Something went wrong. Try again.',d.field);return d};
-  return{kind:'server',me:async()=>(await call('me')).player,free:async n=>(await call('name?n='+encodeURIComponent(n))).free,
-    join:async f=>(await call('join',f)).player,login:async f=>(await call('login',f)).player,leave:()=>call('logout',{}),
-    forgot:email=>call('forgot',{email}),reset:async(token,password)=>(await call('reset',{token,password})).player};
+  const forget=()=>{saved={};if(app)try{localStorage.removeItem(KEY)}catch{}};
+  return{kind:'server',get token(){return saved.token},ws:(base||location.origin).replace(/^http/,'ws')+'/play',
+    async me(){if(app&&!saved.token)return null;try{const p=(await call('me')).player;if(!p)forget();return p}catch(e){if(e.offline&&saved.name)return{name:saved.name};throw e}},
+    free:async n=>(await call('name?n='+encodeURIComponent(n))).free,
+    join:async f=>keep(await call('join',f)),login:async f=>keep(await call('login',f)),leave:async()=>{try{await call('logout',{})}finally{forget()}},
+    forgot:email=>call('forgot',{email}),reset:async(token,password)=>keep(await call('reset',{token,password}))};
 }
 
 function device(){
@@ -43,4 +49,9 @@ function device(){
   };
 }
 export{RULES};
-export const accounts=document.querySelector('meta[name="hh-accounts"]')?.content==='server'?server():device();
+// online.json names the internet server the app should use. Empty means there isn't one yet.
+let base=null;if(document.querySelector('meta[name="hh-accounts"]')?.content==='server')base='';
+else if(window.hh)try{const u=(await(await fetch('online.json',{cache:'no-cache'})).json()).server;if(/^https:\/\/[\w.-]+$/.test(u)||/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(u))base=u}catch{}
+export const accounts=base!==null?server(base):device();
+/** How to reach an online game: 'public' drops you into one, 'new' makes a private one, or give a friend's code. */
+export const onlineGame=room=>accounts.kind!=='server'?null:{online:true,connect:async()=>(await import('./game/net.js')).connect({url:accounts.ws,token:accounts.token,name:'',room})};

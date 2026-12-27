@@ -1,1 +1,1 @@
-{"name":"hide-and-hunt","version":"0.1.0","private":true,"type":"module","engines":{"node":">=22.13"},"scripts":{"start":"node server.js"}}
+{"name":"hide-and-hunt-server","version":"0.3.0","private":true,"type":"module","engines":{"node":">=22.13"},"scripts":{"start":"node server.js"},"dependencies":{"ws":"8.23.4"}}

@@ -1,11 +1,12 @@
 // Playing together on one Wi-Fi network. The desktop app can start a game and spot others;
 // a browser that opened the host's address can join that one game.
 const $=i=>document.getElementById(i);
-export function setupLan({enter,hh,show,player}){
+export function setupLan({enter,hh,show,who,logIn,onlineGame}){
   const guest=document.querySelector('meta[name="hh-lan"]')?.content==='guest',root=document.documentElement;
   const mem={get(){try{return localStorage.getItem('hh-lan-name')||''}catch{return''}},set(v){try{localStorage.setItem('hh-lan-name',v)}catch{}}};
   const msg=t=>{$('lan-msg').textContent=t||''};
-  const open=t=>{if(!hh?.lan&&!guest)return;show('');root.dataset.panel='form';$('lan').hidden=false;$('lan-name').value||=player()?.name||mem.get();msg(t);$('lan-name').focus({preventScroll:true});if(hh?.lan)hh.lan.look(true)};
+  const online=!!onlineGame('new'),wifi=!!hh?.lan||guest;$('net-part').hidden=!online;$('wifi-head').hidden=!online;$('wifi-part').hidden=!wifi;
+  const open=t=>{if(!online&&!wifi){$('news').textContent=t||'';return}show('');root.dataset.panel='form';$('lan').hidden=false;$('net-in').hidden=!who();$('net-out').hidden=!!who();$('lan-name').value||=who()?.name||mem.get();msg(t);$(online?who()?'net-new':'net-login':'lan-name').focus({preventScroll:true});if(hh?.lan)hh.lan.look(true)};
   const close=()=>{$('lan').hidden=true;root.dataset.panel='';msg();hh?.lan?.look(false)};
   const name=()=>{const n=$('lan-name').value.trim();if(!/^[A-Za-z0-9_-]{3,16}$/.test(n)){msg('Pick a player name with 3 to 16 letters or numbers.');$('lan-name').focus();return''}mem.set(n);return n};
   const go=(n,opts)=>{close();enter({name:n},opts)};
@@ -19,7 +20,9 @@ export function setupLan({enter,hh,show,player}){
   };
   $('lan-join').onclick=()=>{const u=address($('lan-addr').value);u?join(u):msg('That doesn’t look like an address. It should look like 192.168.1.20')};
   $('lan-addr').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('lan-join').click()}};
-  $('lan-close').onclick=close;$('do-lan').onclick=()=>open();$('do-lan').hidden=!hh?.lan&&!guest;
+  $('lan-close').onclick=close;$('do-lan').onclick=()=>open();$('do-lan').hidden=!online&&!wifi;
+  const play=room=>{close();enter(who(),onlineGame(room))};$('net-new').onclick=()=>play('new');$('net-login').onclick=()=>{close();logIn(()=>open())};
+  $('net-join').onclick=()=>{const c=$('net-code').value.toUpperCase().replace(/[^A-Z]/g,'');c.length===5?play(c):msg('A code has five letters.')};$('net-code').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('net-join').click()}};
   for(const b of['do-join','do-login'])$(b).addEventListener('click',()=>{$('lan').hidden=true});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('lan').hidden&&root.dataset.mode==='home')close()});
   if(guest){$('lan-head').textContent='Join this game';$('lan-go').textContent='Join the game';$('lan-more').hidden=$('lan-games').hidden=true;$('do-lan').textContent='Join the game';$('do-lan').className='main';$('enter-new').style.display=$('enter-back').style.display='none'}

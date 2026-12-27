@@ -10,6 +10,10 @@ Download the newest app from **Releases**. It isn't signed, so the first time on
 
 **Together on one Wi-Fi:** one person presses **Play with others**, then **Start a game here**. Everyone else sees that game in their own app, or opens the address on the host's screen in Chrome, Edge or Safari on a computer.
 
+**Online:** the code is ready but needs a server running somewhere first, see `server/README.md`. Its address goes in `game/online.json`. Until then the app offers practice and same Wi-Fi games.
+
+**Keys:** WASD to move, Shift to run, Alt for quiet steps, C to crouch, Space to jump, Q and R to lean, Tab for the player list. **Tap E** to open or shut a door, locker or lid. **Hold E** to hide inside. Whatever is opened stays open until someone shuts it. Every key can be changed under **Controls**.
+
 **Updates:** press **Update the game** on the title screen. It fetches the newest files from this page and restarts into them.
 
 ## What's where
@@ -18,13 +22,17 @@ Download the newest app from **Releases**. It isn't signed, so the first time on
 |---|---|
 | `game` | The whole game. `js/game/sim.js` has the rules, `map.js` the warehouse, `match.js` the host of a shared game. |
 | `app` | The desktop app: window, network meeting point, updater. |
-| `server` | An optional internet server with player accounts. It serves a folder named `public`: copy `game` there. |
+| `server` | The internet server: accounts, public games and private games with a code. |
 | `tools` | Scripts for releases and builds. |
 
 ## Making a new version
 
 1. Change files in `game`.
-2. Run `node tools/release.mjs 0.3.0 "What changed"`.
+2. Run `node tools/release.mjs 0.3.1 "What changed"`.
 3. Commit and push to `main`. Players get it when they press **Update the game**.
 
-Only a change inside `app` needs new downloads: raise `shell` in `game/version.json` and `SHELL` in `app/main.cjs`, then push a tag such as `v0.3.0`. GitHub builds the Mac and Windows apps and puts them in Releases.
+Only a change inside `app` needs new downloads: raise `shell` in `game/version.json` and `SHELL` in `app/main.cjs`, then push a tag such as `v0.3.1`. GitHub builds the Mac and Windows apps and puts them in Releases.
+
+## Sounds
+
+Footsteps, doors and lockers are real recordings, mixed by `tools/sounds.py`. Who recorded them is in `game/media/sfx/CREDITS.txt`.

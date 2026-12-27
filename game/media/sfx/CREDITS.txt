@@ -1,0 +1,7 @@
+Recordings used in set.mp3 (cut, layered and re-pitched for this game):
+
+Steel door: HazMattt, https://www.freesound.org/people/HazMattt/sounds/187283/ (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/)
+Metal footsteps: mypantsfelldown, https://freesound.org/people/mypantsfelldown/sounds/398937/ (CC0)
+Boots, impacts, wooden doors, latches: Kenney, https://kenney.nl (CC0)
+Chains, clangs, gate, water, porcelain: OpenGameArt and Freesound authors, via the game-sound-effects collection (CC0)
+Broken glass crunch: lolamadeus, https://freesound.org/people/lolamadeus/sounds/179341/ (CC0)

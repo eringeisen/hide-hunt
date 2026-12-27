@@ -1,6 +1,6 @@
 // All sound is made live in the browser: wind, rumble, metal, drips and the siren.
 export function makeSound(){
-  let c,out,hall,amb,low=false,room=false,vol=.9,timers=[];
+  let c,out,hall,amb,wild,low=false,room=false,vol=.9,timers=[];
   const now=()=>c.currentTime,rnd=(a,b)=>a+Math.random()*(b-a);
   const noise=(s,brown)=>{const b=c.createBuffer(1,c.sampleRate*s,c.sampleRate),d=b.getChannelData(0);let l=0;
     for(let i=0;i<d.length;i++){const w=Math.random()*2-1;if(brown){l=(l+.02*w)/1.02;d[i]=l*3.2}else d[i]=w}return b};
@@ -20,13 +20,13 @@ export function makeSound(){
     hall=c.createConvolver();const L=c.sampleRate*4.5,ir=c.createBuffer(2,L,c.sampleRate);
     for(let k=0;k<2;k++){const d=ir.getChannelData(k);let lp=0;for(let i=0;i<L;i++){lp+=((Math.random()*2-1)-lp)*(.5-.38*i/L);d[i]=lp*Math.pow(1-i/L,2.6)}}
     hall.buffer=ir;hall.connect(G(.9,out));
-    amb=G(0,out);amb.gain.setTargetAtTime(low?0:1,now(),1.4);
+    amb=G(0,out);wild=G(room?0:1,amb);amb.gain.setTargetAtTime(low?0:room?.16:1,now(),1.4);
     const brown=noise(5,true),white=noise(4);
     loop(brown,F('lowpass',85,.7,G(.5,amb)));
-    const wg=G(.10,amb),wf=F('bandpass',420,1.1,wg);loop(white,wf);lfo(wf.frequency,.07,190);lfo(wg.gain,.11,.05);
-    const hum=c.createOscillator();hum.type='sawtooth';hum.frequency.value=50;hum.connect(F('lowpass',420,1,G(.02,amb)));hum.start();
+    const wg=G(.10,wild),wf=F('bandpass',420,1.1,wg);loop(white,wf);lfo(wf.frequency,.07,190);lfo(wg.gain,.11,.05);
+    const hum=c.createOscillator();hum.type='sawtooth';hum.frequency.value=50;hum.connect(F('lowpass',420,1,G(.02,wild)));hum.start();
     const later=(f,a,b)=>{const go=()=>{if(vol>0&&!low&&c.state==='running'&&!document.hidden)f();timers.push(setTimeout(go,rnd(a,b)*1000))};timers.push(setTimeout(go,rnd(a,b)*600))};
-    later(creak,9,20);later(drip,3,9);later(()=>{if(!room)siren(.05,9)},45,80);
+    later(()=>{if(!room)creak()},9,20);later(()=>{if(!room)drip()},3,9);later(()=>{if(!room)siren(.05,9)},45,80);
   }
   function env(g,t,pts){g.gain.setValueAtTime(.0001,t);for(const[d,v]of pts)g.gain.linearRampToValueAtTime(v,t+d)}
   function creak(){const t=now(),d=rnd(1.2,2.6),o=c.createOscillator();o.type='sawtooth';const f=rnd(55,95);
@@ -44,10 +44,10 @@ export function makeSound(){
     env(g,t,[[.01,v],[.5,v*.5],[2.4,.0001]]);o.connect(g);o.start(t);o.stop(t+2.5);
     const s=c.createBufferSource();s.buffer=noise(.6);const h=G(0,hall);env(h,t,[[.005,v*.5],[.5,.0001]]);s.connect(F('lowpass',420,.6,h));s.start(t)}
   // The trailer carries its own sound, so the room goes quiet under it
-  function duck(v){low=v;if(c){amb.gain.cancelScheduledValues(now());amb.gain.setTargetAtTime(v?0:1,now(),v?.15:1.4)}}
+  function duck(v){low=v;if(c){amb.gain.cancelScheduledValues(now());amb.gain.setTargetAtTime(v?0:room?.16:1,now(),v?.15:1.4)}}
   // in the warehouse the only sirens are the real ones
   const bus=()=>c?{c,out,hall}:null;
-  return{start,duck,bus,inside(v){room=v},siren,boom,wake,heard,get state(){return c?c.state:'waiting'},get volume(){return vol},set(v){vol=v;if(c){wake();out.gain.cancelScheduledValues(now());out.gain.setTargetAtTime(v,now(),.05)}},
+  return{start,duck,bus,inside(v){room=v;duck(false);if(c)wild.gain.setTargetAtTime(v?0:1,now(),.8)},siren,boom,wake,heard,get state(){return c?c.state:'waiting'},get volume(){return vol},set(v){vol=v;if(c){wake();out.gain.cancelScheduledValues(now());out.gain.setTargetAtTime(v,now(),.05)}},
     /** One clear siren and a clang, so anybody can check their speakers. */
     test(){start();wake();setTimeout(()=>{siren(.3,3);boom(.6)},120)}};
 }

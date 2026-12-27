@@ -70,7 +70,7 @@ button:focus-visible{outline:2px solid var(--hunt);outline-offset:4px}
 :root:not([data-panel=""])[data-panel][data-mode=home] #shade::after{opacity:1}
 @media(max-aspect-ratio:1/1){#shade::after{background:linear-gradient(to top,rgba(8,9,8,.93) 50%,rgba(8,9,8,.8) 70%,transparent 96%)!important}}
 #form small,#form-note{color:#c9c5b6}
-#lan-games{margin:14px 0 10px;display:grid;gap:6px}#lan-games p{margin:0;color:#c9c5b6}#lan-games button{width:100%;min-height:52px;text-align:left;padding:0 16px;background:rgba(72,93,59,.6);border:1px solid #7f9c66;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:12px}#lan-games button:hover{background:rgba(88,114,72,.8)}#lan-games small{font-size:17px;font-weight:500}#lan-go{width:100%}#lan summary{cursor:pointer;padding:12px 0 4px;color:#c9c5b6}#lan-join{text-decoration:underline;text-underline-offset:5px;padding:0}#lan-msg{margin:6px 0 0;color:#f09a7d;min-height:1.4em}
+h4{margin:14px 0 8px;font:600 21px BarlowC,"Arial Narrow",sans-serif;color:var(--bone)}#net-part .main{width:100%}#net-part p{margin:0 0 8px;color:#c9c5b6}.join{display:flex;gap:10px;align-items:end}.join label{flex:1}.join button{min-height:46px;padding:0 20px;border:1px solid rgba(220,215,201,.5);font-weight:600}#net-code{text-transform:uppercase;letter-spacing:.12em}#lan-games{margin:14px 0 10px;display:grid;gap:6px}#lan-games p{margin:0;color:#c9c5b6}#lan-games button{width:100%;min-height:52px;text-align:left;padding:0 16px;background:rgba(72,93,59,.6);border:1px solid #7f9c66;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:12px}#lan-games button:hover{background:rgba(88,114,72,.8)}#lan-games small{font-size:17px;font-weight:500}#lan-go{width:100%}#lan summary{cursor:pointer;padding:12px 0 4px;color:#c9c5b6}#lan-join{text-decoration:underline;text-underline-offset:5px;padding:0}#lan-msg{margin:6px 0 0;color:#f09a7d;min-height:1.4em}
 #form,#lan{width:min(460px,100%);margin-top:clamp(14px,2.6vh,28px);animation:rise .6s both}
 h1,h2{transition:font-size .6s cubic-bezier(.2,.8,.2,1)}
 :root:not([data-panel=""])[data-panel][data-mode=home] h1{font-size:clamp(50px,min(6.4vw,13vh),110px)}
@@ -107,17 +107,25 @@ em{display:block;font-style:normal;font-size:16px;color:#f09a7d}em:empty{display
     <div id="form-links"></div>
   </form>
   <form id="lan" novalidate hidden>
-    <div class="top"><h3 id="lan-head">Play on your network</h3><button type="button" id="lan-close">Close</button></div>
+    <div class="top"><h3 id="lan-head">Play together</h3><button type="button" id="lan-close">Close</button></div>
+    <div id="net-part" hidden>
+      <h4>Online, from anywhere</h4>
+      <div id="net-in"><button type="button" id="net-new" class="main">Make a private game</button><div class="join"><label for="net-code"><span>A friend’s code</span><input id="net-code" maxlength="8" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="FIVE LETTERS"></label><button type="button" id="net-join">Join</button></div></div>
+      <div id="net-out"><p>Log in first, so friends can see your name.</p><button type="button" id="net-login" class="main">Log in</button></div>
+    </div>
+    <div id="wifi-part"><h4 id="wifi-head" hidden>On this Wi-Fi</h4>
     <label for="lan-name"><span>Player name <small>Other players see this</small></span><input id="lan-name" autocomplete="off" maxlength="16" spellcheck="false" autocapitalize="off" aria-describedby="lan-msg"></label>
     <div id="lan-games"></div>
     <button id="lan-go" class="main">Start a game here</button>
     <details id="lan-more"><summary>Join by address</summary><label for="lan-addr"><span>Address shown on the host’s screen</span><input id="lan-addr" inputmode="url" autocomplete="off" spellcheck="false" placeholder="192.168.1.20"></label><button type="button" id="lan-join">Join this address</button></details>
+    </div>
     <p id="lan-msg" role="alert"></p>
   </form>
   <div id="foot">
     <p id="tip"></p>
     <div id="state"><span id="status" role="status">Initializing environment...</span><span id="pct">0%</span><button id="retry" hidden>Try again</button></div>
     <div id="enter">
+      <button id="do-alone" hidden>Practice alone</button>
       <button id="do-lan" hidden>Play with others</button>
       <div id="enter-new"><button id="do-login">Log in</button><button id="do-join" class="main">Join the game</button></div>
       <div id="enter-back" hidden><button id="leave">Log out</button><button id="do-back" class="main">Continue as <span class="pname"></span></button></div>
@@ -185,7 +193,7 @@ nav button{padding:0 12px;color:var(--bone);text-shadow:0 1px 8px #000;opacity:.
   <div id="pause" hidden><h2 id="pause-h"></h2><p>Everything you touch makes a sound. Move slowly, and don’t stay in one place too long.</p><p id="touch">You’ll need a keyboard and mouse to play for now.</p><p id="pause-lan" hidden></p><button id="resume" class="main"></button><div class="sound"><span>Volume</span>&nbsp;&nbsp;<input class="vol" type="range" min="0" max="100" aria-label="Volume"><button type="button" class="testsound">Test the sound</button></div><button type="button" class="controls">Controls</button><button id="quit">Leave the game</button></div>
 </section>
 <nav aria-label="Options"><button id="skip" hidden>Skip</button><button id="again">Watch trailer</button><button class="controls">Controls</button><span class="sound"><button class="mute">Mute</button><input class="vol" type="range" min="0" max="100" aria-label="Volume"></span><button id="update" hidden>Update the game</button><button id="full" hidden>Full screen</button></nav>
-<section id="controls" role="dialog" aria-label="Controls" hidden><h3>Controls</h3><p>Click a key to change it.</p><div id="controls-list"></div><div class="row"><button id="controls-done" class="main">Done</button><button id="controls-reset">Use the usual keys</button></div></section>
+<section id="controls" role="dialog" aria-label="Controls" hidden><h3>Controls</h3><p>Click a key to change it.</p><div id="controls-list"></div><div class="row"><button id="controls-done" class="main">Done</button><button id="controls-reset">Use the usual keys</button></div><p class="credit">Steel door recording by HazMattt, freesound.org, CC BY 3.0, edited.</p></section>
 <p id="news" role="status"></p>
 <script type="module" src="js/main.js"></script>
 </body>

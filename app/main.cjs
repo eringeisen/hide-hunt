@@ -21,7 +21,7 @@ function choose(){
 
 // ---------- files ----------
 const TYPE={html:'text/html; charset=utf-8',js:'text/javascript',json:'application/json',webp:'image/webp',mp4:'video/mp4',mp3:'audio/mpeg',woff2:'font/woff2'};
-const CSP="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self' ws:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+const CSP="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self' ws: wss: https: http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const serve=guest=>(q,s)=>{
   const host=(q.headers.host||'').replace(/:\d+$/,'');                    // only answer to addresses, so other websites can't reach in
   if(!(host==='127.0.0.1'||host==='localhost'||(guest&&(/^[\d.]+$/.test(host)||/\.local$/.test(host)))))return s.writeHead(403).end();
