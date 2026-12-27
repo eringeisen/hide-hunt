@@ -15,6 +15,9 @@ main() {
 
   work="$(mktemp -d)"; trap "rm -rf '$work'" EXIT
   echo "Downloading Hide and Hunt..."
+  if [ "$(curl -sIL -o /dev/null -w '%{http_code}' "$from/$file" || true)" = 404 ]; then
+    stop "This version isn't ready to download yet. If it was just released, wait about 10 minutes and try again."
+  fi
   curl -fL --progress-bar "$from/$file" -o "$work/$file" || stop "The download didn't finish. Check your internet and try again."
   curl -fsSL "$from/$file.sha256" -o "$work/$file.sha256" || stop "The download couldn't be checked. Please try again."
   [ "$(shasum -a 256 "$work/$file" | cut -d' ' -f1)" = "$(cut -d' ' -f1 "$work/$file.sha256")" ] || stop "The download arrived damaged, so nothing was installed. Please try again."

@@ -12,7 +12,10 @@
   New-Item -ItemType Directory -Path $work | Out-Null
   try {
     Write-Host 'Downloading Hide and Hunt. This can take a few minutes...'
-    Invoke-WebRequest -UseBasicParsing "$from/$file" -OutFile "$work\$file"
+    try { Invoke-WebRequest -UseBasicParsing "$from/$file" -OutFile "$work\$file" } catch {
+      if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { throw "This version isn't ready to download yet. If it was just released, wait about 10 minutes and try again." }
+      throw
+    }
     Invoke-WebRequest -UseBasicParsing "$from/$file.sha256" -OutFile "$work\$file.sha256"
     $want = ((Get-Content "$work\$file.sha256" -Raw).Trim() -split '\s+')[0]
     if ((Get-FileHash "$work\$file" -Algorithm SHA256).Hash -ne $want) { throw 'The download arrived damaged, so nothing was installed. Please try again.' }
