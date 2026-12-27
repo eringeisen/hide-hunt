@@ -1,0 +1,1 @@
+import fs from'node:fs';import path from'node:path';const r=path.join(import.meta.dirname,'..');fs.rmSync(path.join(r,'app/game'),{recursive:true,force:true});fs.cpSync(path.join(r,'game'),path.join(r,'app/game'),{recursive:true});console.log('game copied into the app');

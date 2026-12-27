@@ -1,0 +1,208 @@
+{
+ "version": "0.2.0",
+ "shell": 1,
+ "repo": "",
+ "notes": "Sound, playing together on one network, and updates",
+ "files": {
+  "fonts/barlow-condensed-latin-500-normal.woff2": {
+   "size": 21292,
+   "sha256": "e8cdddcef568ba4cef55cdd77a45cf3591ff016e9f442b526ea59db961a9de1e"
+  },
+  "fonts/barlow-condensed-latin-600-normal.woff2": {
+   "size": 22264,
+   "sha256": "1db1bfc7c7e6edde1d77eadf04a87b4faa074e79a3b3cf8134fa6d1e0553e3a7"
+  },
+  "fonts/big-shoulders-display-latin-900-normal.woff2": {
+   "size": 14364,
+   "sha256": "18762301c735bc1470966ae2bc2ad04eeb916e8f40914d2bb2030a71b248be3f"
+  },
+  "index.html": {
+   "size": 23962,
+   "sha256": "66313f571e3aabe59b266addedddf6964e6ce4aa69db4f339604940dc8df279e"
+  },
+  "js/accounts.js": {
+   "size": 3626,
+   "sha256": "1aee053902802b557843c0f21c81fa8c26b0f90ade716aba93e877e18a4c59c4"
+  },
+  "js/game/keys.js": {
+   "size": 3488,
+   "sha256": "b31397fb95221c047effa88851cbc56801fc745403d962df01342a719b84ba94"
+  },
+  "js/game/map.js": {
+   "size": 10812,
+   "sha256": "8e208bbecc2b8d8b9b213a4109bc56589f0491d9d12550068d4193f167bd700f"
+  },
+  "js/game/match.js": {
+   "size": 5165,
+   "sha256": "38383e20409d78b28dce39208b326e73f55a7d50c399a28917662a697001bdec"
+  },
+  "js/game/net.js": {
+   "size": 6238,
+   "sha256": "8ae7f98bc99a612c5044f85043b21591372b975783b7e42ab3096bb22816dc8a"
+  },
+  "js/game/play.js": {
+   "size": 22569,
+   "sha256": "992d05b8af8c81f370995a2f0d943be54d59afda5c82cb02bee46d3fab670d3e"
+  },
+  "js/game/render.js": {
+   "size": 23989,
+   "sha256": "b3ce95cb1c0b950fba702263965c81bdee578df02d7f06cc8ab70325b9f63e20"
+  },
+  "js/game/sim.js": {
+   "size": 24810,
+   "sha256": "e4be300ebb878b4eec06ba443c58bf4979d147780cc6a256e54f7a7a139c17ee"
+  },
+  "js/game/sounds.js": {
+   "size": 7591,
+   "sha256": "ec3d1a3156ad4f6896b7b8280fb2e383ba42ec82847671033196bba8acbb2dcb"
+  },
+  "js/join.js": {
+   "size": 5402,
+   "sha256": "7f55470bd4ee08987349831f5a5ead9ca01b0278c6d1af9ca03132a7fc936669"
+  },
+  "js/lan.js": {
+   "size": 3301,
+   "sha256": "b99934292825518b82ed85342a4f81453cb13c57be068d40a2c2881c5e02af1f"
+  },
+  "js/main.js": {
+   "size": 12225,
+   "sha256": "8a0c5e71115d6d6656f385235337a544116ea3afa518cc37a44e10afdd4e99e9"
+  },
+  "js/sound.js": {
+   "size": 5792,
+   "sha256": "04a2c593f5c4343f99706d5020543cc8d4b224eb053a5eb39620076ee88ba5cc"
+  },
+  "js/stage.js": {
+   "size": 6143,
+   "sha256": "f975ac2c928f65a77c2d7e5f02dfd8b943e488afb4da4fe6a3bd4724f7a60d2a"
+  },
+  "js/updates.js": {
+   "size": 1147,
+   "sha256": "8b3ebedd44ae741321641d7d1782c646371c434b58283df9a0e32ad635d331c6"
+  },
+  "js/vendor/three.module.min.js": {
+   "size": 691648,
+   "sha256": "08fd7545d13d2c7fb65ab691530a802dafefd638596501854f267d0fb13c39e7"
+  },
+  "media/hide.webp": {
+   "size": 59530,
+   "sha256": "4628e5c6a84a96b6be13c2e738302e85de96b9f3973814e9d2de995a50c55e2e"
+  },
+  "media/hunt.webp": {
+   "size": 70892,
+   "sha256": "a316e136acb45e656c528f9c0b6a1ba0c70bb499e9eed2c4e5faee5e07636e0e"
+  },
+  "media/plant-depth.webp": {
+   "size": 4302,
+   "sha256": "264090340686143f8fdb872912b0af65a35e1f00ad976b8584ec3a4dde551db4"
+  },
+  "media/plant.webp": {
+   "size": 260032,
+   "sha256": "cc8cb5feb5226dab6d069ff8403fcc8ef2ed1a0db18c9623ffa3a34e5db87177"
+  },
+  "media/street-depth.webp": {
+   "size": 3798,
+   "sha256": "b290e3b0e7e88ea20536a2cf28a3f71fdc0cc95eddd220d0235cfea84c245d64"
+  },
+  "media/street.webp": {
+   "size": 224978,
+   "sha256": "ac6a30144b262d39e3ecec24685ff23eea29da1a01127f0001b319e7f1d88cf4"
+  },
+  "media/trailer.mp4": {
+   "size": 16156961,
+   "sha256": "3d27fc705697e35b99ed361a8e68f3d2755773fa34556a5e55a9e910df897657"
+  },
+  "media/voice/final.mp3": {
+   "size": 45810,
+   "sha256": "e86cbf0d88ed24d7d716fa9e61aede6c49f0e8edef65eff1e8a76aa0debc34e0"
+  },
+  "media/voice/hiding.mp3": {
+   "size": 51035,
+   "sha256": "4dd97a7d4905d367ab2654651fbb3493ad366a699137653e45c50addda2a3399"
+  },
+  "media/voice/hunt.mp3": {
+   "size": 41630,
+   "sha256": "ff8759583f5f5200e356dd2496698cb520b51bf445cb2e2f9289b92757c8987b"
+  },
+  "media/voice/last.mp3": {
+   "size": 48318,
+   "sha256": "ab0a44017003033a74348883055162a20f63da81b97b5eebbeae6cac7c557019"
+  },
+  "media/voice/left1.mp3": {
+   "size": 38496,
+   "sha256": "729b51e864310ae63c0c3bd80e01049a06701d5bf75706456ce7e4e3ab965a25"
+  },
+  "media/voice/left2.mp3": {
+   "size": 37660,
+   "sha256": "c39c7c7b155eedf632c7d25e77cf9dfcb0936961f95a2a2a08b9a2a0079617f5"
+  },
+  "media/voice/left3.mp3": {
+   "size": 37869,
+   "sha256": "f38877e63d684c351584320f39ae90a39aae19cee082e07c163ce2f92dc0dc97"
+  },
+  "media/voice/left4.mp3": {
+   "size": 38078,
+   "sha256": "dcef4c6effea13cc4283485ca167a7bb4e9e00f57be13150407c5cb62141153f"
+  },
+  "media/voice/left5.mp3": {
+   "size": 38496,
+   "sha256": "e0032688c1c3bc5ea2961a886b435bc6afa775f15711b0fb521a42ab9d17c078"
+  },
+  "media/voice/left6.mp3": {
+   "size": 38705,
+   "sha256": "92d47a6b29ec3fdf82afefaa8dca8a075f83694a75167c7c62286eccca227bba"
+  },
+  "media/voice/over.mp3": {
+   "size": 47064,
+   "sha256": "6d742a12fa86cee4fd5fc356e39f5d057cec7494ef5edfbdc0179d2ad5fa702f"
+  },
+  "media/voice/power.mp3": {
+   "size": 33689,
+   "sha256": "1cb71038398ac8824939d53fb609cf0798a81abe59740a9e2082d2717668451d"
+  },
+  "media/voice/report.mp3": {
+   "size": 28256,
+   "sha256": "c7b8e7ca6837d4f74db2a7b139ca1d99a5507e32ea4ebecdc8bf4d61c1aeb8e8"
+  },
+  "media/voice/vent.mp3": {
+   "size": 35988,
+   "sha256": "3f601772bb8eb2bd25070ed394eb5e12b8fc65910d9ce90b5bca2665fb19b81a"
+  },
+  "media/world/heights.webp": {
+   "size": 72724,
+   "sha256": "f3dd2ce0b2ab1c31cedda7b680b4c427695e232e8b42468e101f97f55904879d"
+  },
+  "media/world/light-dir.webp": {
+   "size": 956574,
+   "sha256": "5f5d2b817dace358b22383ee726f71066cc35d4016dd7a0869b1168861854d67"
+  },
+  "media/world/light-open.webp": {
+   "size": 201742,
+   "sha256": "7825b5eed44fb47718621d6e4121b511300bd312224357022e71e0a33d24e8e2"
+  },
+  "media/world/light.webp": {
+   "size": 690340,
+   "sha256": "e3610c398e734bc9ddf123e4d674fa97f592619a38e8bee710a580ad331f73d3"
+  },
+  "media/world/suit-green.webp": {
+   "size": 104074,
+   "sha256": "13095ab5c3beb9333d05c3c49815807153bd8f844fea8043fa7ba0fe23864dce"
+  },
+  "media/world/suit-yellow.webp": {
+   "size": 143642,
+   "sha256": "70617f6f4aabe2728e2573c905e16d341dd1eaf2671330c9c75c9f1411fa8e73"
+  },
+  "media/world/surfaces.webp": {
+   "size": 87760,
+   "sha256": "a653a63789577141219727778f697f3859d7f0f841e2c6875903ea9fbfce011a"
+  },
+  "media/world/survivor.json": {
+   "size": 348880,
+   "sha256": "2e90be82085dd85451f28a49d1c8a74ff76fac4f90a70753d48f115a7005efec"
+  },
+  "media/worn.webp": {
+   "size": 24816,
+   "sha256": "c88ddb87518a6344d45d15b7e3685221e331c9b4dd13af46b7f7f7b2b6aef61e"
+  }
+ }
+}

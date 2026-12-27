@@ -1,0 +1,243 @@
+// The rules. No graphics, no browser: the same file can run on a server.
+// Eight bodies are always in play. A person or the computer drives each one through the same inputs.
+import{boxes,doors as DOORS,spots as SPOTS,props as PROPS,chains as CHAINS,surfaceAt,placeAt,START,SIZE}from'./map.js';
+export const RULES={seats:8,hide:30,hunt:270,end:10,lastCall:60,walk:2.5,run:4.7,hunterRun:4.85,crouch:1.25,quiet:1.5,jump:4.25,fall:12,reach:1.7,touch:.95,search:.9,grace:4,risk:[40,68,95]};
+const R=.27,BOTS=['Rook','Wren','Flint','Sable','Moss','Juno','Bracken','Ash','Corvid','Tamsin','Holt','Vesper','Dray','Lark'];
+const hyp=Math.hypot,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+
+// ---------- the building: who can stand where, what blocks sight and sound ----------
+const bucket=()=>Array.from({length:SIZE.x+2},()=>Array.from({length:SIZE.z+2},()=>[]));
+const solidAt=bucket(),blockAt=bucket();
+for(const b of boxes)for(const[flag,g]of[['solid',solidAt],['block',blockAt]])if(b[flag])
+  for(let x=Math.floor(b.a[0]-(g===solidAt?R:0));x<=Math.floor(b.b[0]+(g===solidAt?R:0));x++)for(let z=Math.floor(b.a[2]-(g===solidAt?R:0));z<=Math.floor(b.b[2]+(g===solidAt?R:0));z++)
+    if(x>=-1&&x<=SIZE.x&&z>=-1&&z<=SIZE.z)g[x+1][z+1].push(b);
+const cellOf=(g,x,z)=>g[clamp(Math.floor(x),-1,SIZE.x)+1][clamp(Math.floor(z),-1,SIZE.z)+1];
+const doorBox=d=>d.axis==='x'?{a:[d.x-.1,0,d.z-.55],b:[d.x+.1,2.15,d.z+.55]}:{a:[d.x-.55,0,d.z-.1],b:[d.x+.55,2.15,d.z+.1]};
+const DB=DOORS.map(doorBox);
+function boxT(b,ox,oy,oz,dx,dy,dz){let t0=0,t1=1;
+  for(const[o,d,a,c]of[[ox,dx,b.a[0],b.b[0]],[oy,dy,b.a[1],b.b[1]],[oz,dz,b.a[2],b.b[2]]]){if(Math.abs(d)<1e-9){if(o<a||o>c)return 9;continue}let u=(a-o)/d,v=(c-o)/d;if(u>v)[u,v]=[v,u];if(u>t0)t0=u;if(v<t1)t1=v;if(t0>t1)return 9}return t0}
+/** First thing in the way from A to B, as a fraction of the way. 9 means clear. `count` collects walls, for sound. */
+function ray(ax,ay,az,bx,by,bz,doorState,count){
+  const dx=bx-ax,dy=by-ay,dz=bz-az,n=Math.max(1,Math.ceil(hyp(dx,dz)*1.6)),seen=new Set();let best=9;
+  for(let i=0;i<=n;i++){const x=ax+dx*i/n,z=az+dz*i/n;for(const b of cellOf(blockAt,x,z)){if(seen.has(b))continue;seen.add(b);const t=boxT(b,ax,ay,az,dx,dy,dz);if(t<9){if(count){b.m===5||b.m===4?count.walls++:count.goods++}if(t<best)best=t}}if(best<i/n&&!count)return best}
+  for(let i=0;i<DB.length;i++)if(doorState[i].v<.5){const t=boxT(DB[i],ax,ay,az,dx,dy,dz);if(t<9){if(count)count.doors++;if(t<best)best=t}}
+  return best;
+}
+// Walking grid, half a metre a square
+const W=SIZE.x*2,H=SIZE.z*2,open=new Uint8Array(W*H);
+const free=(x,z,h=1.75)=>{if(x<R||z<R||x>SIZE.x-R||z>SIZE.z-R)return false;for(const b of cellOf(solidAt,x,z))if(b.b[1]>.2&&b.a[1]<h&&x>b.a[0]-R&&x<b.b[0]+R&&z>b.a[2]-R&&z<b.b[2]+R)return false;return true};
+for(let j=0;j<H;j++)for(let i=0;i<W;i++)open[j*W+i]=free(i/2+.25,j/2+.25)?1:0;
+const near=(x,z)=>{let i=clamp(Math.floor(x*2),0,W-1),j=clamp(Math.floor(z*2),0,H-1);if(open[j*W+i])return j*W+i;let b=-1,bd=99;for(let r=1;r<5&&b<0;r++)for(let q=-r;q<=r;q++)for(let p=-r;p<=r;p++){const I=i+p,J=j+q;if(I>=0&&J>=0&&I<W&&J<H&&open[J*W+I]){const d=hyp(I/2+.25-x,J/2+.25-z);if(d<bd){bd=d;b=J*W+I}}}return b};
+export function path(ax,az,bx,bz,avoid){
+  const s=near(ax,az),e=near(bx,bz);if(s<0||e<0)return null;if(s===e)return[[bx,bz]];
+  const g=new Float32Array(W*H).fill(1e9),from=new Int32Array(W*H).fill(-1),heap=[[0,s]];g[s]=0;const ei=e%W,ej=(e/W)|0;
+  const push=v=>{let i=heap.push(v)-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
+  const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=heap[i][0])break;[heap[c],heap[i]]=[heap[i],heap[c]];i=c}}return t};
+  while(heap.length){const[,c]=pop();if(c===e)break;const i=c%W,j=(c/W)|0;
+    for(let q=-1;q<=1;q++)for(let p=-1;p<=1;p++){if(!p&&!q)continue;const I=i+p,J=j+q,k=J*W+I;if(I<0||J<0||I>=W||J>=H||!open[k]||(p&&q&&(!open[j*W+I]||!open[J*W+i])))continue;
+      let w=p&&q?1.414:1;if(avoid)for(const a of avoid){const d=hyp(I/2+.25-a.x,J/2+.25-a.z);if(d<7)w+=(7-d)*1.6}
+      const v=g[c]+w;if(v<g[k]-1e-4){g[k]=v;from[k]=c;push([v+hyp(I-ei,J-ej),k])}}}
+  if(from[e]<0)return null;const out=[];for(let c=e;c!==s&&c>=0;c=from[c])out.push([c%W/2+.25,((c/W)|0)/2+.25]);out.reverse();
+  // keep only the corners
+  const clear=(a,b)=>{const n=Math.ceil(hyp(b[0]-a[0],b[1]-a[1])*4);for(let i=1;i<n;i++)if(!free(a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n))return false;return true};
+  if(avoid)return out;const r=[];let a=[ax,az],i=0;while(i<out.length){let k=Math.min(out.length-1,i+14);while(k>i&&!clear(a,out[k]))k--;r.push(out[k]);a=out[k];i=k+1}return r;
+}
+
+export class Game{
+  constructor({random=Math.random}={}){
+    this.rnd=random;this.time=0;this.round=0;this.ev=[];this.gone=new Map();
+    const names=[...BOTS].sort(()=>random()-.5);
+    this.bodies=Array.from({length:RULES.seats},(_,id)=>({id,bot:names[id],name:names[id],key:null,x:0,z:0,yaw:0,pitch:0,sp:0,y:0,vy:0,in:{},skill:.7+random()*.4}));
+    this.doors=DOORS.map(d=>({...d,v:0,to:0,rate:2.6,at:-99}));this.newRound();
+  }
+  emit(t,o={}){this.ev.push({t,...o})}
+  drain(){const e=this.ev;this.ev=[];return e}
+  get hiders(){return this.bodies.filter(b=>b.team==='hide')}
+  get hunters(){return this.bodies.filter(b=>b.team==='hunt')}
+
+  // ---------- rounds ----------
+  newRound(){
+    this.round++;this.phase='hide';this.left=RULES.hide;this.winner=null;this.event=null;this.nextEvent=35+this.rnd()*20;this.nextCall=0;this.gone.clear();
+    const B=this.bodies,last=B.filter(b=>b.started),pool=B.filter(b=>!b.started),h=(pool.length?pool:B)[Math.floor(this.rnd()*(pool.length?pool.length:B.length))];last.forEach(b=>b.started=pool.length?b.started:false);h.started=true;
+    const at=[...START.hide].sort(()=>this.rnd()-.5);let k=0;
+    for(const b of B){const s=b===h?START.hunt:[...at[k++],this.rnd()*6.28];Object.assign(b,{team:b===h?'hunt':'hide',x:s[0],z:s[1],yaw:s[2],pitch:0,sp:0,y:0,vy:0,spot:null,crouch:false,searching:null,stride:0,loud:0,anchor:null,risk:0,stage:0,safe:0,caughtAt:0,mind:{next:this.rnd()*.4,route:null},caught:0})}
+    this.props=PROPS.map(p=>({...p,vx:0,vz:0,spin:0,roll:0,tip:0,next:0}));this.chains=CHAINS.map(c=>({...c,swing:0,next:0,hits:0}));for(const d of this.doors){d.v=d.to=0;d.at=-99}
+    this.seenSpots=new Map();this.emit('round',{n:this.round});
+  }
+  startHunt(){this.phase='hunt';this.left=RULES.hunt;this.emit('hunt')}
+  finish(list){this.phase='end';this.left=RULES.end;this.winner=list;this.emit('end',{names:list.map(b=>b.name),ids:list.map(b=>b.id)})}
+  /** The only way anybody changes team during a round. */
+  catchBody(b,by){
+    if(this.phase!=='hunt'||b.team!=='hide'||by.team!=='hunt'||this.time<b.safe)return false;
+    if(b.spot!=null){const s=SPOTS[b.spot];b.x=s.ex;b.z=s.ez;b.spot=null}
+    b.team='hunt';b.caughtAt=this.time;b.crouch=false;b.mind={next:1.6,route:null};b.risk=b.stage=0;by.caught++;
+    const left=this.hiders.length;this.emit('caught',{id:b.id,name:b.name,by:by.id,byName:by.name,left,x:b.x,z:b.z});
+    if(left===1)this.finish(this.hiders);return true;
+  }
+
+  // ---------- people coming and going ----------
+  /** Puts a person into the body that makes sense and returns it, or null if every seat is taken. */
+  join(name,key){
+    const mine=this.bodies.find(b=>b.key===key);if(mine)return mine;
+    const seats=this.bodies.filter(b=>!b.key);if(!seats.length)return null;
+    const old=this.gone.get(key);let b=null;
+    if(old&&old.round===this.round&&!old.body.key){
+      if(this.time-old.at<60)b=old.body;                                  // a dropped connection: same spot back
+      else if(old.team==='hide')b=seats.find(s=>s.team==='hide')||null;    // never hide, look around, then return as a hunter
+      if(!b&&old.team==='hide')return null;
+    }
+    if(!b){
+      const left=[...this.gone.values()].filter(g=>g.round===this.round&&!g.body.key).sort((p,q)=>q.at-p.at)[0];
+      const fewHiders=this.phase==='hunt'&&this.hiders.length<=2;
+      const want=fewHiders?'hunt':left?left.body.team:this.phase==='hide'?'hide':'hunt';
+      b=(left&&left.body.team===want&&left.body)||seats.find(s=>s.team===want)||seats[0];
+    }
+    b.key=key;b.name=name;b.in={yaw:b.yaw,pitch:0};b.mind={next:0,route:null};this.gone.delete(key);if(b.team==='hide')b.safe=this.time+RULES.grace;
+    this.emit('join',{id:b.id,name,team:b.team});return b;
+  }
+  /** The computer takes over on the spot, so leaving never saves you and never stalls a round. */
+  leave(key){const b=this.bodies.find(b=>b.key===key);if(!b)return;this.gone.set(key,{body:b,team:b.team,at:this.time,round:this.round});b.key=null;const n=b.name;b.name=b.bot;b.in={};b.mind={next:.5,route:null};this.emit('leave',{id:b.id,name:n})}
+
+  // ---------- sound ----------
+  /** How far a sound feels: distance, plus walls, shut doors and shelves in between. */
+  reach(ax,az,bx,bz){const c={walls:0,doors:0,goods:0},d=hyp(ax-bx,az-bz);if(d>45)return{d,c};ray(ax,1.4,az,bx,1.4,bz,this.doors,c);return{d:d+c.walls*4.5+c.doors*3+Math.min(4,c.goods)*.9,c}}
+  noise(kind,x,z,r,o={}){
+    this.emit('noise',{kind,x,z,r,y:o.y??.1,id:o.id??-1,v:o.v??1});
+    const src=o.id!=null?this.bodies[o.id]:null;if(src)src.loud=Math.max(src.loud,r);
+    if(this.phase!=='hunt'||src?.team==='hunt')return;
+    const mask=this.event?.kind==='vent'?.55:1;
+    for(const h of this.bodies)if(h.team==='hunt'&&!h.key){const e=this.reach(x,z,h.x,h.z).d,range=r*mask*h.skill*.72;
+      if(e<range){const w=1-e/range,m=h.mind;if(!m.heard||w>m.heard.w*.7||this.time-m.heard.t>3){const err=.6+e*.22;m.heard={x:clamp(x+(this.rnd()-.5)*2*err,.6,43.4),z:clamp(z+(this.rnd()-.5)*2*err,.6,29.4),w,t:this.time};m.next=Math.min(m.next,.25)}}}
+  }
+
+  // ---------- what someone can use ----------
+  focus(b){
+    if(b.spot!=null)return{type:'exit',spot:SPOTS[b.spot]};let best=null,bd=9;const fx=Math.sin(b.yaw),fz=Math.cos(b.yaw);
+    const look=(x,z,max)=>{const dx=x-b.x,dz=z-b.z,d=hyp(dx,dz);if(d>max)return 9;const c=(dx*fx+dz*fz)/(d||1);return c<.45&&d>.5?9:d*(1.6-c)};
+    for(const d of this.doors){const k=look(d.x,d.z,RULES.reach);if(k<bd){bd=k;best={type:'door',door:d}}}
+    for(const s of SPOTS){if(hyp(s.ex-b.x,s.ez-b.z)>1.25)continue;const k=look(s.x,s.z,2.1)+.1;if(k<bd){bd=k;best={type:b.team==='hunt'?'search':'hide',spot:s}}}
+    return best;
+  }
+  use(b,f){
+    if(!f)return;
+    if(f.type==='door'){const d=f.door,to=d.to?0:1,soft=b.crouch;d.to=to;d.rate=soft?.6:to?3:4.2;d.at=this.time;const base={metal:12,rust:15,wood:9}[d.kind];this.noise(soft?'creak':to?'door':'slam',d.x,d.z,soft?base*.3:to?base:base*1.25,{id:b.id,y:1.2,v:{metal:1,rust:.75,wood:1.35}[d.kind]})}
+    else if(f.type==='hide'){if(this.bodies.some(o=>o.spot===f.spot.id)){this.emit('taken',{id:b.id});return}b.spot=f.spot.id;b.x=f.spot.x;b.z=f.spot.z;b.yaw=f.spot.yaw;b.crouch=false;b.sp=0;b.y=b.vy=0;this.noise(SOFT[f.spot.type],f.spot.x,f.spot.z,b.wasCrouch?3:LOUD[f.spot.type],{id:b.id,y:.9});this.emit('spot',{id:f.spot.id,by:b.id})}
+    else if(f.type==='exit'){const s=f.spot;b.spot=null;b.x=s.ex;b.z=s.ez;b.y=b.vy=0;b.wasCrouch=false;this.noise(SOFT[s.type],s.x,s.z,LOUD[s.type],{id:b.id,y:.9});this.emit('spot',{id:s.id,by:b.id})}
+  }
+  search(b,s){this.noise(SOFT[s.type],s.x,s.z,9,{id:b.id,y:.9});this.emit('spot',{id:s.id,by:b.id,search:true});this.seenSpots.set(s.id,this.time);const f=this.bodies.find(o=>o.spot===s.id&&o.team==='hide');if(f)this.catchBody(f,b);else this.emit('empty',{id:b.id})}
+
+  // ---------- one tick ----------
+  step(dt){
+    this.time+=dt;this.left-=dt;
+    if(this.left<=0){if(this.phase==='hide')this.startHunt();else if(this.phase==='hunt')this.finish(this.hiders);else{this.newRound();return}}
+    if(this.phase==='hunt')this.pressure(dt);
+    for(const b of this.bodies){if(!b.key)this.think(b,dt);this.move(b,dt)}
+    this.things(dt);
+    if(this.phase==='hunt')for(const h of this.bodies)if(h.team==='hunt'&&this.time-h.caughtAt>1.5)for(const b of this.bodies){
+      if(b.team!=='hide'||b.spot!=null)continue;const d=hyp(b.x-h.x,b.z-h.z,(b.y-h.y)*.5);
+      if(d<(h.in.tag?RULES.reach+.25:RULES.touch)&&(d<.8||(Math.sin(h.yaw)*(b.x-h.x)+Math.cos(h.yaw)*(b.z-h.z))/d>.35)&&ray(h.x,1.1,h.z,b.x,.8,b.z,this.doors)>=1)this.catchBody(b,h);if(this.phase!=='hunt')return}
+    for(const b of this.bodies)b.in.use=b.in.tag=b.in.jump=false;
+  }
+  move(b,dt){
+    const i=b.in;b.loud=Math.max(0,b.loud-dt*9);
+    if(i.yaw!=null)b.yaw=i.yaw;if(i.pitch!=null)b.pitch=i.pitch;
+    const frozen=this.phase==='end'||(this.phase==='hide'&&b.team==='hunt')||(b.caughtAt&&this.time-b.caughtAt<1.4&&b.team==='hunt');
+    if(frozen){b.sp=0;b.searching=null;return}
+    if(i.use&&!b.searching){const f=this.focus(b);if(f?.type==='search')b.searching={spot:f.spot,t:0};else{b.wasCrouch=b.crouch;this.use(b,f)}}
+    if(b.searching){b.sp=0;const s=b.searching;if(!i.hold||hyp(s.spot.ex-b.x,s.spot.ez-b.z)>1.5)b.searching=null;else if((s.t+=dt)>=RULES.search){b.searching=null;this.search(b,s.spot)}return}
+    if(b.spot!=null){b.sp=0;return}
+    b.crouch=!!i.crouch||!free(b.x,b.z,1.75)&&!!b.crouch;this.fall(b,i,dt);const grounded=b.y-b.floor<.03;const mag=Math.min(1,hyp(i.f||0,i.s||0));
+    const v=mag*(b.crouch?RULES.crouch:i.walk?RULES.quiet:i.run&&(i.f||0)>0?(b.team==='hunt'?RULES.hunterRun:RULES.run):RULES.walk);b.sp+=(v-b.sp)*Math.min(1,dt*9);
+    if(b.sp<.05||!mag){if(!mag&&b.sp<.3)b.sp=0;if(!mag)return}
+    const a=b.yaw+Math.atan2(-(i.s||0),i.f||0);const dx=Math.sin(a)*b.sp*dt,dz=Math.cos(a)*b.sp*dt,h=b.crouch?1.2:1.75,ox=b.x,oz=b.z;
+    this.slide(b,dx,dz,h);const went=hyp(b.x-ox,b.z-oz);
+    if(grounded)b.stride+=went;const len=b.crouch?.62:b.sp>3.4?1.45:b.sp<1.8?.68:.82;
+    if(b.stride>len){b.stride=0;const s=surfaceAt(b.x,b.z),k={concrete:1,metal:1.3,water:1.35,glass:1.9,carpet:.55}[s],base=b.crouch?2.1:b.sp>3.4?13:b.sp<1.8?3.2:6;b.foot=!b.foot;this.noise('step',b.x,b.z,base*k,{id:b.id,v:s==='concrete'?0:{metal:1,water:2,glass:3,carpet:4}[s]})}
+    // things you brush against
+    for(const p of this.props){const dx=p.x-b.x,dz=p.z-b.z,d=hyp(dx,dz),r=R+PR[p.kind];if(d<r&&d>.001){const f=b.sp;p.x=b.x+dx/d*r;p.z=b.z+dz/d*r;if(this.time>p.next&&f>.5){p.vx=dx/d*f*KICK[p.kind];p.vz=dz/d*f*KICK[p.kind];p.spin=(this.rnd()-.5)*f*4;p.next=this.time+.45;p.tip=1;this.noise(p.kind,p.x,p.z,NOISY[p.kind]*(.35+f*.28),{id:b.id,v:clamp(f/4,.2,1)});p.roll=this.time+.35}}}
+    for(const c of this.chains)if(hyp(c.x-b.x,c.z-b.z)<.42&&this.time>c.next){c.swing=clamp(b.sp/3,.3,1);c.next=this.time+3.2;c.hits=4;c.beat=this.time+.5;this.noise('chain',c.x,c.z,5+b.sp*2.2,{id:b.id,y:1.6})}
+  }
+  /** Jumping, falling, and standing on low things. */
+  fall(b,i,dt){
+    let g=0;for(const q of cellOf(solidAt,b.x,b.z))if(q.b[1]<=b.y+.12&&q.b[1]>g&&b.x>q.a[0]-.12&&b.x<q.b[0]+.12&&b.z>q.a[2]-.12&&b.z<q.b[2]+.12)g=q.b[1];b.floor=g;
+    if(i.jump&&b.y-g<.03&&!b.crouch){b.vy=RULES.jump;this.noise('land',b.x,b.z,3.5,{id:b.id,v:this.ground(b)});}
+    if(b.y>g||b.vy>0){b.vy-=RULES.fall*dt;b.y+=b.vy*dt;if(b.y<=g){const hit=-b.vy;b.y=g;b.vy=0;if(hit>1.5)this.noise('land',b.x,b.z,Math.min(17,4+hit*1.7)*(g>.1?1:{concrete:1,metal:1.3,water:1.35,glass:1.9,carpet:.6}[surfaceAt(b.x,b.z)]),{id:b.id,v:this.ground(b)})}}
+  }
+  ground(b){return b.floor>.1?0:{concrete:0,metal:1,water:2,glass:3,carpet:4}[surfaceAt(b.x,b.z)]}
+  slide(b,dx,dz,h){const Y=b.y||0;
+    const n=Math.ceil(hyp(dx,dz)/.12)||1;for(let i=0;i<n;i++){let x=b.x+dx/n,z=b.z+dz/n;
+      for(let k=0;k<2;k++){const near=cellOf(solidAt,x,z);const fix=q=>{if(q.b[1]<=Y+.2||q.a[1]>=Y+h)return;const px=clamp(x,q.a[0],q.b[0]),pz=clamp(z,q.a[2],q.b[2]);let ex=x-px,ez=z-pz,d=hyp(ex,ez);if(d>=R)return;if(d>1e-5){x=px+ex/d*R;z=pz+ez/d*R}else{const l=x-q.a[0],r=q.b[0]-x,u=z-q.a[2],w=q.b[2]-z,m=Math.min(l,r,u,w);if(m===l)x=q.a[0]-R;else if(m===r)x=q.b[0]+R;else if(m===u)z=q.a[2]-R;else z=q.b[2]+R}};
+        for(const q of near)fix(q);for(let j=0;j<DB.length;j++)if(this.doors[j].v<.55)fix(DB[j])}
+      b.x=clamp(x,R,SIZE.x-R);b.z=clamp(z,R,SIZE.z-R)}
+  }
+  things(dt){
+    for(const d of this.doors){if(d.v!==d.to){const s=Math.sign(d.to-d.v);d.v=clamp(d.v+s*d.rate*dt,0,1)}if(d.v===1&&d.to===1&&this.time-d.at>16&&!this.bodies.some(b=>hyp(b.x-d.x,b.z-d.z)<1.6)){d.to=0;d.rate=.5;d.at=this.time;this.noise('creak',d.x,d.z,7,{y:1.2,v:.9})}}   // old doors drift shut by themselves
+    for(const p of this.props){const v=hyp(p.vx,p.vz);if(v<.05){p.vx=p.vz=0;continue}const q={x:p.x,z:p.z},ox=p.x,oz=p.z;this.slide(q,p.vx*dt,p.vz*dt,.5);const hitx=Math.abs(q.x-ox-p.vx*dt)>.004,hitz=Math.abs(q.z-oz-p.vz*dt)>.004;p.x=q.x;p.z=q.z;if(hitx)p.vx*=-.45;if(hitz)p.vz*=-.45;if((hitx||hitz)&&v>.9)this.noise(p.kind,p.x,p.z,NOISY[p.kind]*.5,{v:.4});
+      p.yaw+=p.spin*dt;const k=Math.exp(-dt*DRAG[p.kind]);p.vx*=k;p.vz*=k;p.spin*=k;if((p.kind==='can'||p.kind==='bottle')&&v>.35&&this.time>p.roll){p.roll=this.time+.3;this.noise('roll',p.x,p.z,2+v*2.4,{v:p.kind==='can'?1:.5})}}
+    for(const c of this.chains){c.swing*=Math.exp(-dt*.7);if(c.hits&&this.time>c.beat){c.hits--;c.beat=this.time+.62;this.noise('chain',c.x,c.z,1.5+c.hits*1.6,{y:1.8,v:.3+c.hits*.12})}}
+  }
+  /** Nowhere is safe for ever: staying in one area leaks clues, never an exact position. */
+  pressure(dt){
+    const late=this.left<RULES.lastCall;
+    for(const b of this.hiders){const p=b.anchor;if(!p)b.anchor={x:b.x,z:b.z};else if(hyp(b.x-p.x,b.z-p.z)>11){b.anchor={x:b.x,z:b.z};b.risk*=.2;if(b.key&&b.stage)this.emit('fresh',{id:b.id});b.stage=0}
+      b.risk+=dt*(late?2:1);const st=RULES.risk.filter(r=>b.risk>r).length;
+      if(st>b.stage){b.stage=st;if(b.key)this.emit('risk',{id:b.id,stage:st});
+        if(st===1){this.emit('flicker',{x:b.x+(this.rnd()-.5)*4,z:b.z+(this.rnd()-.5)*4,s:7});this.noise('groan',clamp(b.x+(this.rnd()-.5)*6,1,43),clamp(b.z+(this.rnd()-.5)*6,1,29),7,{y:4})}
+        if(st===2){this.emit('flicker',{x:b.x,z:b.z,s:10});this.noise('knock',clamp(b.x+(this.rnd()-.5)*5,1,43),clamp(b.z+(this.rnd()-.5)*5,1,29),15,{y:1.5})}
+        if(st===3)this.radio(b)}
+      if(b.stage===3&&b.risk>RULES.risk[2]+22){b.risk=RULES.risk[1]+1;b.stage=2}}
+    if(late&&(this.nextCall-=dt)<=0){this.nextCall=13;const h=this.hiders;if(h.length)this.radio(h[Math.floor(this.rnd()*h.length)])}
+    if((this.nextEvent-=dt)<=0){this.nextEvent=38+this.rnd()*30;const k=['outage','vent','crash','vent','outage'][Math.floor(this.rnd()*5)];
+      if(k==='crash'){const x=3+this.rnd()*28,z=2+this.rnd()*26;this.noise('crash',x,z,14,{y:2})}else{this.event={kind:k,until:this.time+(k==='outage'?11:14)};this.emit('event',{kind:k})}}
+    if(this.event&&this.time>this.event.until){this.emit('eventEnd',{kind:this.event.kind});this.event=null}
+  }
+  radio(b){const place=placeAt(b.x,b.z);this.emit('radio',{place});for(const h of this.hunters)if(!h.key&&this.rnd()<.6)h.mind.tip={place,x:clamp(b.x+(this.rnd()-.5)*8,1,43),z:clamp(b.z+(this.rnd()-.5)*6,1,29)}}
+
+  // ---------- the computer's survivors ----------
+  sees(a,b,range){const d=hyp(b.x-a.x,b.z-a.z);if(b.spot!=null||d>range)return false;if(d>1.6){const c=((b.x-a.x)*Math.sin(a.yaw)+(b.z-a.z)*Math.cos(a.yaw))/d;if(c<.42)return false}return ray(a.x,1.6,a.z,b.x,b.crouch?.75:1.45,b.z,this.doors)>=1}
+  go(b,x,z,avoid){const m=b.mind;m.route=path(b.x,b.z,x,z,avoid);m.i=0;m.stuck=0;m.goal=[x,z];return!!m.route}
+  think(b,dt){
+    const i=b.in={yaw:b.yaw,pitch:0,f:0,s:0,run:false,crouch:false,use:false,hold:false,tag:false},m=b.mind;
+    if(this.phase==='end'||(this.phase==='hide'&&b.team==='hunt'))return;
+    if((m.next-=dt)<=0){m.next=.18+this.rnd()*.1;b.team==='hunt'?this.hunter(b,m):this.hider(b,m)}
+    if(m.look!=null&&!m.route)i.yaw=b.yaw+clamp(wrap(m.look-b.yaw),-3*dt,3*dt);
+    if(m.searchFor){i.hold=true;i.use=!b.searching;i.yaw=Math.atan2(m.searchFor.x-b.x,m.searchFor.z-b.z);if((m.searchT-=dt)<=0)m.searchFor=null;return}
+    if(!m.route)return;
+    const p=m.route[m.i];if(!p){m.route=null;return}
+    const dx=p[0]-b.x,dz=p[1]-b.z,d=hyp(dx,dz);if(d<(m.i===m.route.length-1?.22:.38)){if(++m.i>=m.route.length)m.route=null;return}
+    const want=Math.atan2(dx,dz),turn=wrap(want-b.yaw);i.yaw=b.yaw+clamp(turn,-9*dt,9*dt);const al=Math.cos(turn);i.f=al>.2?al:.15;i.run=!!m.run&&al>.6;i.crouch=!!m.creep;
+    for(const o of this.doors)if(!o.to&&hyp(o.x-b.x,o.z-b.z)<1.15&&(dx*(o.x-b.x)+dz*(o.z-b.z))>0){b.crouch=!!m.creep;this.use(b,{type:'door',door:o})}
+    m.stuck=(m.stuck||0)+dt;if(m.stuck>.8){if(m.px!=null&&hyp(b.x-m.px,b.z-m.pz)<.18){const g=m.goal;b.x+=(this.rnd()-.5)*.1;b.z+=(this.rnd()-.5)*.1;if((m.fails=(m.fails||0)+1)>4){m.route=null;m.fails=0}else this.go(b,g[0],g[1])}m.px=b.x;m.pz=b.z;m.stuck=0}
+  }
+  hunter(b,m){
+    const dark=this.event?.kind==='outage'?.6:1,see=this.hiders.filter(o=>this.time>o.safe&&this.sees(b,o,(o.crouch?(o.sp<.1?5:8):15)*b.skill*dark)).sort((p,q)=>hyp(p.x-b.x,p.z-b.z)-hyp(q.x-b.x,q.z-b.z))[0];
+    if(see){m.searchFor=null;m.chase=see.id;m.seen={x:see.x,z:see.z,t:this.time};m.run=true;m.job='chase';this.go(b,see.x,see.z);if(!m.route||hyp(see.x-b.x,see.z-b.z)<1.2)m.route=[[see.x,see.z]],m.i=0;m.next=.12;return}
+    if(m.searchFor)return;
+    if(m.job==='chase'){const o=this.bodies[m.chase];                         // they ducked in somewhere: check right there
+      if(o.team==='hide'&&o.spot!=null&&this.time-m.seen.t<1.2&&hyp(o.x-m.seen.x,o.z-m.seen.z)<2.5){m.list=[SPOTS[o.spot]];m.job='check';m.route=null}
+      else if(m.route)return;else{m.list=this.spotsNear(b.x,b.z,5,2);m.job='check'}}
+    if(m.heard&&this.time-m.heard.t<6&&m.job!=='check'){const h=m.heard;m.heard=null;m.run=h.w>.45;m.job='listen';m.list=this.rnd()<.6?this.spotsNear(h.x,h.z,3.8,h.w>.5?2:1):[];if(this.go(b,h.x,h.z))return}
+    if(m.job==='listen'&&!m.route)m.job='check';
+    if(m.job==='check'){if(m.route)return;const s=m.list?.[0];if(!s){m.job=null;m.look=b.yaw+(this.rnd()-.5)*3;m.next=1.4+this.rnd()*1.6;return}
+      if(hyp(s.ex-b.x,s.ez-b.z)<.8){m.list.shift();m.searchFor=s;m.searchT=RULES.search+.25;return}
+      m.run=false;if(!this.go(b,s.ex,s.ez))m.list.shift();return}
+    if(m.route)return;
+    if(m.tip){const t=m.tip;m.tip=null;m.run=true;m.job='listen';m.list=this.spotsNear(t.x,t.z,5,2);this.go(b,t.x,t.z);return}
+    const c=SPOTS.map(s=>({s,k:hyp(s.x-b.x,s.z-b.z)*.35+this.rnd()*12-Math.min(60,this.time-(this.seenSpots.get(s.id)??-60))*.22})).sort((p,q)=>p.k-q.k)[0].s;
+    m.list=this.rnd()<.24*b.skill?[c]:[];this.seenSpots.set(c.id,this.time-22);m.run=false;m.job='check';this.go(b,c.ex,c.ez);
+  }
+  spotsNear(x,z,r,n){return SPOTS.filter(s=>hyp(s.x-x,s.z-z)<r&&this.time-(this.seenSpots.get(s.id)??-99)>9).sort((p,q)=>hyp(p.x-x,p.z-z)-hyp(q.x-x,q.z-z)).slice(0,n)}
+  hider(b,m){
+    const H=this.phase==='hunt'?this.hunters:[],danger=H.filter(h=>hyp(h.x-b.x,h.z-b.z)<16&&(b.spot==null?ray(h.x,1.5,h.z,b.x,1,b.z,this.doors)>=1:hyp(h.x-b.x,h.z-b.z)<9)),close=danger.sort((p,q)=>hyp(p.x-b.x,p.z-b.z)-hyp(q.x-b.x,q.z-b.z))[0];
+    if(b.spot!=null){m.stay=(m.stay??(28+this.rnd()*45))-.23;if((m.stay<0||b.stage>=2)&&!close){m.stay=null;b.in.use=true;m.creep=this.rnd()<.75;m.run=false;m.plan=this.pickSpot(b,H,b.spot)}return}
+    if(close&&hyp(close.x-b.x,close.z-b.z)<13){if(!m.flee||!m.route||this.time-m.flee>2.2){m.flee=this.time;m.creep=false;m.run=true;let best=null,bk=-1e9;for(let k=0;k<14;k++){const s=SPOTS[Math.floor(this.rnd()*SPOTS.length)],far=Math.min(...H.map(h=>hyp(h.x-s.x,h.z-s.z))),v=far-hyp(s.x-b.x,s.z-b.z)*.35;if(v>bk){bk=v;best=s}}m.plan=best;this.go(b,best.ex,best.ez,H)}return}
+    m.flee=0;if(!m.plan)m.plan=this.pickSpot(b,H,-1);const s=m.plan;if(!s)return;
+    const d=hyp(s.ex-b.x,s.ez-b.z);
+    if(d<.7){if(this.bodies.some(o=>o.spot===s.id)){m.plan=this.pickSpot(b,H,s.id);m.route=null;return}b.wasCrouch=true;b.crouch=true;this.use(b,{type:'hide',spot:s});m.plan=null;m.route=null;m.stay=null;return}
+    m.run=this.phase==='hide'?d>4:false;m.creep=this.phase==='hunt'&&(m.creep??true);if(!m.route)if(!this.go(b,s.ex,s.ez,H.length?H:null))m.plan=null;
+  }
+  pickSpot(b,H,not){const free=SPOTS.filter(s=>s.id!==not&&!this.bodies.some(o=>o!==b&&(o.spot===s.id||o.mind.plan?.id===s.id)));return free.map(s=>({s,k:this.rnd()*14+(H.length?Math.min(14,Math.min(...H.map(h=>hyp(h.x-s.x,h.z-s.z)))):0)-Math.max(0,hyp(s.x-b.x,s.z-b.z)-(this.phase==='hide'?24:15))+(not>=0&&hyp(s.x-b.x,s.z-b.z)<11?-8:0)})).sort((p,q)=>q.k-p.k)[0]?.s}
+}
+const PR={can:.05,bottle:.05,box:.27,chair:.25},KICK={can:1.15,bottle:.95,box:.45,chair:.4},DRAG={can:.75,bottle:.6,box:4,chair:5},NOISY={can:11,bottle:9,box:4.5,chair:9};
+const SOFT={locker:'locker',tarp:'cloth',crate:'crate',desk:'cloth',bin:'locker',pump:'cloth'},LOUD={locker:8,tarp:3.5,crate:6,desk:3,bin:9,pump:3};
+export{SPOTS,ray,free,placeAt};

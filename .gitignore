@@ -1,0 +1,7 @@
+node_modules/
+dist/
+app/game/
+server/public/
+server/data/
+.DS_Store
+*.env
