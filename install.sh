@@ -11,7 +11,7 @@ main() {
   [ "$(uname -s)" = Darwin ] || stop "This installer is for Mac. On Windows, use the PowerShell command on the game's GitHub page."
   # hw.optional.arm64 is 1 on every Apple chip, even when the Terminal runs in Intel mode
   if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then file=hide-and-hunt-mac.zip; else file=hide-and-hunt-mac-intel.zip; fi
-  if pgrep -f "/$app/Contents/MacOS/" >/dev/null; then stop "Hide and Hunt is open. Quit it, then run this again."; fi
+  if pgrep -x "Hide and Hunt" >/dev/null; then stop "Hide and Hunt is open. Quit it, then run this again."; fi
 
   work="$(mktemp -d)"; trap "rm -rf '$work'" EXIT
   echo "Downloading Hide and Hunt..."
