@@ -47,7 +47,7 @@ The app isn't signed, so a copy downloaded through a web browser shows a securit
 2. Run `node tools/release.mjs 0.3.1 "What changed"`.
 3. Commit and push to `main`. Players get it when they press **Update the game**.
 
-Only a change inside `app` needs new downloads: raise `shell` in `game/version.json` and `SHELL` in `app/main.cjs`, then push a tag such as `v0.3.1`. GitHub builds the Mac and Windows apps and puts them in Releases.
+Only a change inside `app` needs new downloads: raise `shell` in `game/version.json` and `SHELL` in `app/main.cjs`, then on GitHub press **Releases**, **Draft a new release**, type a tag such as `v0.3.1` and publish. GitHub builds the Mac and Windows apps, adds them to that release and tries both install commands. That takes about 10 minutes.
 
 ## Sounds
 
