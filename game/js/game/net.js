@@ -18,7 +18,7 @@ this.ev.push(e)}}
     this.round=s.rd;this.left=s.left;this.phase=s.ph;this.event=s.ev?{kind:s.ev}:null;this.winner=s.win?s.win.map(i=>this.bodies[i]):null;
     if(first||Math.abs(this.time-s.time)>.5)this.time=s.time;else this.time+=(s.time-this.time)*.08;
     if(s.names)s.names.forEach((n,i)=>this.bodies[i].name=n);
-    s.b.forEach((q,i)=>{const b=this.bodies[i],f=q[4];b.team=f&8?'out':f&1?'hunt':'hide';b.key=f&4?'p':null;b.caughtAt=q[7];b.spot=q[5]<0?null:q[5];b.searching=q[6]?{spot:SPOTS[q[6][0]],t:q[6][1]}:null;if(i!==this.my){b.crouch=!!(f&2);b.loud=q[8]}else b.loud=Math.max(b.loud,0)});
+    s.b.forEach((q,i)=>{const b=this.bodies[i],f=q[4];b.team=f&8?'out':f&1?'hunt':'hide';b.key=f&4?'p':null;b.caughtAt=q[7];b.spot=q[5]<0?null:q[5];b.searching=q[6]?{spot:SPOTS[q[6][0]],t:q[6][1]}:null;if(i!==this.my){b.crouch=!!(f&2);b.prone=!!(f&16);b.slide=f&32?.4:0;b.go=f&64?b.go||{k:'vault',T:9,t:0}:null;b.loud=q[8]}else b.loud=Math.max(b.loud,0)});
     for(const[id,x,z,yaw,vx,vz]of s.p){const p=this.props[id];p.tx=x;p.tz=z;p.vx=vx;p.vz=vz;p.yaw=yaw;if(first||s.names&&Math.hypot(p.x-x,p.z-z)>1){p.x=p.px=x;p.z=p.pz=z}}
     for(const[id,x,z]of s.m||[]){const m=this.movers[id];m.sx=x;m.sz=z}
     for(let i=0;i<this.lids.length;i++){const l=this.lids[i];l.to=+s.l[i];if(first)l.v=l.to}
@@ -26,15 +26,15 @@ this.ev.push(e)}}
     // go back to where the host says I was, then replay the keys it hasn't seen yet
     const me=this.bodies[this.my],q=s.b[this.my];if(!me)return;while(this.pend.length&&this.pend[0].q<=s.ack)this.pend.shift();
     const x0=me.x,z0=me.z,t=q[10],jump=first||s.names||this.was!==me.spot||s.ph==='end'||this.team!==me.team;
-    [me.x,me.z,me.y,me.vy,me.sp]=t;me.crouch=!!t[5];for(const m of this.movers)if(m.sx!=null){m.x=m.sx;m.z=m.sz}me.floor=me.y;if(first||this.rd!==s.rd)me.yaw=q[2];this.rd=s.rd;this.team=me.team;
+    [me.x,me.z,me.y,me.vy,me.sp]=t;me.crouch=!!t[5];me.prone=!!t[6];me.slide=t[7];me.sdir=t[8];me.dodging=t[9];me.dodgeAt=t[10];me.ddir=t[11];me.wasC=!!t[12];me.go=t[14]?{...t[14]}:null;for(const m of this.movers)if(m.sx!=null){m.x=m.sx;m.z=m.sz}me.floor=t[13];if(first||this.rd!==s.rd)me.yaw=q[2];this.rd=s.rd;this.team=me.team;
     if(me.spot==null&&!me.searching){this.replaying=true;const keep=[me.stride,me.foot,me.loud,me.in,me.yaw];for(const k of this.pend){me.in={...k.i};this.move(me,k.dt)}[me.stride,me.foot,me.loud,me.in,me.yaw]=keep;this.replaying=false}
     const dx=me.x-x0,dz=me.z-z0;me.px+=dx;me.pz+=dz;if(jump||Math.hypot(dx,dz)>1.5){this.ox=this.oz=0;if(jump){me.px=me.x;me.pz=me.z}}else{this.ox-=dx;this.oz-=dz}
     this.was=me.spot;
   }
   step(dt){
     this.time+=dt;if(this.phase!=='wait')this.left-=dt;const me=this.bodies[this.my],now=performance.now()/1000;
-    if(me){const i=me.in;this.out.push([++this.seq,i.f||0,i.s||0,+(i.yaw??me.yaw).toFixed(4),+(i.pitch||0).toFixed(3),(i.run?1:0)|(i.crouch?2:0)|(i.hold?4:0)|(i.use?8:0)|(i.tag?16:0)|(i.jump?32:0)|(i.walk?64:0)]);const rec={f:i.f||0,s:i.s||0,yaw:+(i.yaw??me.yaw).toFixed(4),pitch:0,run:i.run,crouch:i.crouch,walk:i.walk,hold:i.hold,jump:i.jump};i.use=i.tag=false;
-      this.mine=true;const s=me.searching;if(!s)this.move(me,dt);else{me.yaw=i.yaw;me.sp=0}this.mine=false;i.jump=false;
+    if(me){const i=me.in;this.out.push([++this.seq,i.f||0,i.s||0,+(i.yaw??me.yaw).toFixed(4),+(i.pitch||0).toFixed(3),(i.run?1:0)|(i.crouch?2:0)|(i.hold?4:0)|(i.use?8:0)|(i.tag?16:0)|(i.jump?32:0)|(i.walk?64:0)|(i.prone?128:0)|(i.dodge?256:0)]);const rec={f:i.f||0,s:i.s||0,yaw:+(i.yaw??me.yaw).toFixed(4),pitch:0,run:i.run,crouch:i.crouch,walk:i.walk,hold:i.hold,jump:i.jump,prone:i.prone,dodge:i.dodge};i.use=i.tag=false;
+      this.mine=true;const s=me.searching;if(!s)this.move(me,dt);else{me.yaw=i.yaw;me.sp=0}this.mine=false;i.jump=i.dodge=false;
       this.pend.push({q:this.seq,dt,i:rec});if(this.pend.length>90)this.pend.shift();const k=Math.exp(-dt*11);this.ox*=k;this.oz*=k;
       if(this.seq%2===0){this.post({t:'in',k:this.out});this.out=[]}}
     // everybody else, a moment ago

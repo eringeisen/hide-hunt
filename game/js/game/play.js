@@ -33,8 +33,9 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
     if(tagged!==me.team){tagged=me.team;$('hud-team').textContent=hide?'Hide':'Hunt';$('game').dataset.team=me.team}
     const idle=game.phase==='end'||game.phase==='wait';$('hud-time').textContent=idle?'':tm;$('hud-phase').textContent=game.phase==='wait'?'Waiting for one more person':game.phase==='hide'?'until the hunt begins':game.phase==='hunt'?(T<=RULES.lastCall?'final minute':'until time runs out'):'';
     $('hud-count').textContent=idle?'':`${n} hiding, ${game.hunters.length} hunting`;const pips=$('pips').children,here=game.bodies.filter(b=>b.team!=='out');for(let i=0;i<8;i++)pips[i].hidden=i>=here.length;here.sort((a,b)=>(a.team==='hunt')-(b.team==='hunt')||a.caughtAt-b.caughtAt).forEach((b,i)=>{pips[i].className=b.team+(b===me?' me':'')});
-    const f=game.phase!=='end'&&!(game.phase==='hide'&&!hide)&&!me.searching?game.focus(me):null;let t='',sub='';
+    const f=game.phase!=='end'&&!(game.phase==='hide'&&!hide)&&!me.searching?game.focus(me):null;let t='',sub='',key='use';
     if(f){if(f.type==='door'){t=f.door.to?'Close the door':'Open the door';sub=st.crouch?'Slow and quiet':'Crouch first to do it quietly'}else if(f.type==='hide'){if(f.spot.lid){t=(f.open?SHUT:OPEN)[f.spot.type];sub='Hold to hide inside'}else t=WORD[f.spot.type]}else if(f.type==='shut'){t=SHUT[f.spot.type];sub='Empty'}else if(f.type==='exit'){t='Climb out'}else{t=LOOK[f.spot.type]}}
+    if(!t&&!me.searching&&!me.go&&!me.prone&&!(me.slide>0)&&me.spot==null&&game.phase!=='end'&&!(game.phase==='hide'&&!hide)&&(me.y-(me.floor||0))<.05){const g=game.hurdle(me);if(g){t=g.k==='ladder'?(g.y1>g.y0?'Climb up the ladder':'Climb down the ladder'):g.k==='mantle'?'Climb up':'Vault over';key='jump'}}$('prompt-k').textContent=label(key);
     $('prompt').hidden=!t&&!me.searching;if(t){$('prompt-t').textContent=t;$('prompt-s').textContent=sub}if(me.searching){$('prompt-t').textContent='Searching';$('prompt-s').textContent=''}$('prompt-bar').style.transform=`scaleX(${me.searching?me.searching.t/RULES.search:me.press?clamp((me.press.t-.06)/(RULES.hold-.06)):0})`;
     $('loud').style.setProperty('--v',clamp(me.loud/16));$('loud').hidden=!hide||game.phase==='end';
     $('dot').hidden=me.spot!=null||game.phase==='end';$('blind').hidden=!(game.phase==='hide'&&!hide);$('blind-t').textContent=T;
@@ -44,11 +45,11 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
   const chirp=(p,big)=>{sound.siren(big?.24:.13,big?8.5:3.6)};
   function hear(e){
     if(e.t==='noise'&&fx){const own=e.id===me.id,near=hyp(e.x-me.x,e.z-me.z);if(own)fx.play(e,true);else if(near<40){const r=game.reach(e.x,e.z,me.x,me.z,e.y>3?3.4:0,me.y);fx.play(e,false,{d:r.d+(game.event?.kind==='vent'?3:0),near})}}
-    else if(e.t==='round'){if(shared&&e.wait)game.phase='wait';else{if(shared)game.phase='hide';fx?.say('hiding',.55,.6)}st.alarm=0;if(st.started){if(!shared)me=game.bodies.find(b=>b.key===KEY);st.yaw=me.yaw;st.pitch=0;st.crouch=false;st.fade=0;st.over=false;tell()}}
+    else if(e.t==='round'){if(shared&&e.wait)game.phase='wait';else{if(shared)game.phase='hide';fx?.say('hiding',.55,.6)}st.alarm=0;if(st.started){if(!shared)me=game.bodies.find(b=>b.key===KEY);st.yaw=me.yaw;st.pitch=0;st.crouch=st.prone=false;st.fade=0;st.over=false;tell()}}
     else if(e.t==='hunt'){st.alarm=1;st.long=game.time+7;chirp(0,true);fx?.say('hunt',.6,2.6);say('The hunt begins','No one is safe.','hunt',3.6,true)}
     else if(e.t==='caught'){
       const own=e.id===me.id,by=e.by===me.id;st.alarm=1;sound.siren(.15,4.2);sound.boom(.75);
-      if(own){st.crouch=false;st.yaw=me.yaw;st.hit=game.time;say('You’re caught',e.byName+' found you. Now you hunt with them.','hunt',2.6,true);if(e.left>1)say('You are hunting',left(e.left)+' Listen for them.','hunt',3.4)}
+      if(own){st.crouch=st.prone=false;st.yaw=me.yaw;st.hit=game.time;say('You’re caught',e.byName+' found you. Now you hunt with them.','hunt',2.6,true);if(e.left>1)say('You are hunting',left(e.left)+' Listen for them.','hunt',3.4)}
       else say(e.name+' caught',(by?'You found them. ':'Another survivor has joined the hunt. ')+left(e.left),'hunt',3.6,true);
       if(e.left>1)fx?.say('left'+Math.min(6,e.left),.7,.5);
     }else if(e.t==='end'){
@@ -70,8 +71,8 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
   function wind(d){if(!bus)return;const c=bus.c,b=c.createBuffer(1,c.sampleRate*2,c.sampleRate),x=b.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1;const s=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain(),t=c.currentTime;s.buffer=b;s.loop=true;f.type='lowpass';f.frequency.value=130;f.Q.value=.5;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.2,t+2);g.gain.setValueAtTime(.2,t+d-2.5);g.gain.linearRampToValueAtTime(0,t+d);s.connect(f).connect(g).connect(bus.out);s.start();s.stop(t+d+.1)}
 
   // ---------- hands on the controls ----------
-  const down=e=>{if(st.paused){return}const k=action(e.code);if(k){e.preventDefault();if(!keys[k]&&(k==='use'||k==='jump'))me.in[k]=true;keys[k]=true}if(e.repeat)return;if(k==='crouch')st.crouch=!st.crouch;if(k==='duck')st.crouch=true;if(k==='torch'){st.torch=!st.torch;fx?.flat('click',.12)}if(k==='help'){st.caps=!st.caps;try{localStorage.setItem('hh-caps',st.caps?1:0)}catch{}}if(k==='jump'&&st.crouch){st.crouch=false;me.in.jump=false}if(e.code==='Escape'&&st.free)pause()};
-  const up=e=>{const k=action(e.code);if(k){if(k==='duck'&&keys.duck)st.crouch=false;keys[k]=false}};
+  const down=e=>{if(st.paused){return}const k=action(e.code);if(k){e.preventDefault();if(!keys[k]&&(k==='use'||k==='jump'||k==='dodge'))me.in[k]=true;keys[k]=true}if(e.repeat)return;if(k==='crouch'){st.cAt=performance.now();if(st.prone){st.prone=false;st.crouch=true;st.cAt=0}else st.crouch=!st.crouch}if(k==='jump'&&(st.crouch||st.prone)&&!me.slide){me.in.jump=false;if(st.prone){st.prone=false;st.crouch=true}else st.crouch=false}if(k==='duck')st.crouch=true;if(k==='torch'){st.torch=!st.torch;fx?.flat('click',.12)}if(k==='help'){st.caps=!st.caps;try{localStorage.setItem('hh-caps',st.caps?1:0)}catch{}}if(e.code==='Escape'&&st.free)pause()};
+  const up=e=>{const k=action(e.code);if(k){if(k==='duck'&&keys.duck)st.crouch=false;if(k==='crouch')st.cAt=0;keys[k]=false}};
   const cv=$('world'),turn=(x,y)=>{st.yaw-=x*.0021;st.pitch=clamp(st.pitch-y*.0021,-1.35,1.3)};
   const move=e=>{if(st.paused)return;if(document.pointerLockElement===cv||(st.free&&(e.buttons&3)))turn(clamp(e.movementX,-160,160),clamp(e.movementY,-160,160))};
   const press=e=>{if(!st.paused&&e.button===0)me.in.tag=true};
@@ -93,16 +94,16 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
   try{st.caps=localStorage.getItem('hh-caps')!=='0'}catch{st.caps=true}
   const CAP=[['Move',['f','l','b','r']],...ACTIONS.filter(a=>a[3]&&!a[0].startsWith('lean')).map(a=>[a[3],[a[0]]])];CAP.splice(5,0,['Lean',['leanl','leanr']]);const lit=[];
   function drawCaps(){lit.length=0;$('keys').replaceChildren(...CAP.map(([w,l])=>{const d=document.createElement('div'),r=document.createElement('span'),t=document.createElement('small');for(const a of l){const k=document.createElement('kbd');k.textContent=label(a);r.append(k);lit.push([a,k])}t.textContent=w;d.append(r,t);d.dataset.a=l[0];return d}));$('prompt-k').textContent=label('use')}
-  function caps(){$('keys').className=st.caps?'on':'';for(const[a,k]of lit)k.className=(a==='crouch'?me.crouch:a==='torch'?st.torch&&me.team==='hunt':keys[a])?'lit':'';$('who').hidden=!(keys.who&&!st.paused);if(keys.who&&!$('who').hidden)who()}
+  function caps(){$('keys').className=st.caps?'on':'';for(const[a,k]of lit)k.className=(a==='dodge'?game.time<me.dodgeAt:a==='back'?keys.back:a==='crouch'?me.crouch:a==='torch'?st.torch&&me.team==='hunt':keys[a])?'lit':'';$('who').hidden=!(keys.who&&!st.paused);if(keys.who&&!$('who').hidden)who()}
   let whoWas='';function who(){const l=game.bodies.filter(b=>b.team!=='out').sort((a,b)=>(a.team==='hunt')-(b.team==='hunt')),k=l.map(b=>b.name+b.team).join();if(k===whoWas)return;whoWas=k;$('who').replaceChildren(...l.map(b=>{const p=document.createElement('p'),s=document.createElement('span');p.textContent=b.name+(b===me?' (you)':'');s.textContent=b.team==='hide'?'Hiding':'Hunting';p.className=b.team;p.append(s);return p}))}
   addEventListener('hh-keys',drawCaps);drawCaps();
 
   // ---------- each frame ----------
   let acc=0,slow=0,frames=0,spent=0;const STEP=1/60;
-  function input(){const i=me.in;i.yaw=st.yaw;i.pitch=st.pitch;i.f=(keys.f?1:0)-(keys.b?1:0);i.s=(keys.r?1:0)-(keys.l?1:0);i.run=!!keys.run&&!st.crouch;if(keys.run&&keys.f&&st.crouch&&!st.held){st.crouch=false}st.held=keys.run;i.crouch=st.crouch;i.walk=!!keys.walk;i.hold=!!keys.use}
+  function input(){const i=me.in;i.yaw=st.yaw;i.pitch=st.pitch;i.f=(keys.f?1:0)-(keys.b?1:0);i.s=(keys.r?1:0)-(keys.l?1:0);i.run=!!keys.run&&(!st.crouch||me.slide>0);if(st.cAt&&keys.crouch&&performance.now()-st.cAt>280&&!(me.slide>0)){st.prone=true;st.crouch=true;st.cAt=0}if(keys.run&&keys.f&&(st.crouch||st.prone)&&!st.held&&!(me.slide>0)){st.crouch=st.prone=false}i.prone=!!st.prone;st.held=keys.run;i.crouch=st.crouch;i.walk=!!keys.walk;i.hold=!!keys.use}
   function tick(dt){
     if(shared&&net.me)me=net.me;
-    if(!st.paused||shared){if(st.paused)for(const k in keys)keys[k]=false;acc+=Math.min(dt,.1);while(acc>=STEP){acc-=STEP;prev();input();const wasSpot=me.spot;game.step(STEP);for(const e of game.drain())hear(e);if(wasSpot!=null&&me.spot==null)st.crouch=false}}
+    if(!st.paused||shared){if(st.paused)for(const k in keys)keys[k]=false;acc+=Math.min(dt,.1);while(acc>=STEP){acc-=STEP;prev();input();const wasSpot=me.spot;game.step(STEP);for(const e of game.drain())hear(e);if(wasSpot!=null&&me.spot==null)st.crouch=st.prone=false}}
     else for(const e of game.drain())if(e.t==='noise'){}else hear(e);
     if(game.phase==='hunt'&&game.left<=RULES.lastCall&&st.lastIn!==game.round){st.lastIn=game.round;fx?.say('last',.55);note('Final minute. The speakers will report where survivors are.',6)}
     const a=st.paused&&!shared?1:acc/STEP;frame(dt,a);if(!st.paused)words(dt);hud();if(noteT>0&&(noteT-=dt)<=0)$('note').className='';
@@ -119,8 +120,8 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
     const fl=st.flick;U.uFlick.value.set(fl?.x||0,fl?.z||0,fl?.s||1,fl&&t<fl.until?.35+.6*(Math.sin(t*41)*Math.sin(t*17)>0?1:0):0);
     // everybody else
     game.bodies.forEach((b,i)=>{const v=bodies[i],m=v.m,x=lerp(b.px,b.x,a),z=lerp(b.pz,b.z,a);v.sp=lerp(v.sp,b.sp,1-Math.exp(-dt*10));v.cr=lerp(v.cr,b.crouch?1:0,1-Math.exp(-dt*9));v.yaw=angle(v.yaw,b.yaw,1-Math.exp(-dt*14));v.ph+=v.sp*dt*(b.crouch?4.6:v.sp>3.4?2.15:3.6);
-      m.visible=b.team!=='out'&&b.spot==null&&(b!==me||st.over);v.y=Math.abs((v.y??0)-(b.y||0))>.6?b.y||0:lerp(v.y??0,b.y||0,1-Math.exp(-dt*(Math.abs(b.vy||0)>.1?60:16)));const u=m.material.uniforms;u.uModel.value.makeRotationY(v.yaw).setPosition(x,v.y,z);u.uWipe.value=b.team==='hide'?-.2:b.caughtAt?lerp(-.2,2.1,clamp((t-b.caughtAt)/1.1)):2.2;
-      v.air=lerp(v.air||0,(b.y||0)>(b.floor||0)+.06?1:0,1-Math.exp(-dt*12));const g=gait(v.ph,v.sp*(1-v.air),Math.max(v.cr,v.air*.4),t,{seed:i*2,reach:b.team==='hunt'&&hunt?.9:0,turn:b.sp<.2?Math.sin(t*.6+i*3)*.45:0});m.grip=b.team==='hunt'&&hunt;m.pose(g.rot,g.root);w.feet(i,x,z,m.visible?1:0,b.y||0)});
+      m.visible=b.team!=='out'&&b.spot==null&&(b!==me||st.over);v.y=Math.abs((v.y??0)-(b.y||0))>.6?b.y||0:lerp(v.y??0,b.y||0,1-Math.exp(-dt*(Math.abs(b.vy||0)>.1?60:16)));const u=m.material.uniforms;{v.pr=lerp(v.pr||0,b.prone&&!(b.slide>0)?1:0,1-Math.exp(-dt*8));v.sl=lerp(v.sl||0,b.slide>0?1:0,1-Math.exp(-dt*14));v.go=lerp(v.go||0,b.go?1:0,1-Math.exp(-dt*12));const M=u.uModel.value;M.makeRotationY(v.yaw);const A=v.pr*1.46-v.sl*.95+v.go*.35,k=v.pr*.9-v.sl*.55;M.multiply(rot.makeRotationX(A));M.setPosition(x-Math.sin(v.yaw)*k,v.y+v.pr*.09+v.sl*.16,z-Math.cos(v.yaw)*k)}u.uWipe.value=b.team==='hide'?-.2:b.caughtAt?lerp(-.2,2.1,clamp((t-b.caughtAt)/1.1)):2.2;
+      v.air=lerp(v.air||0,(b.y||0)>(b.floor||0)+.06?1:0,1-Math.exp(-dt*12));const g=gait(v.ph,v.sp*(1-v.air),Math.max(v.cr*(1-v.pr)*(1-v.sl),v.air*.4,v.go*.7),t,{nod:v.pr*-.8+v.sl*.5,prone:v.pr>.01?v.pr:0,seed:i*2,reach:b.team==='hunt'&&hunt?.9:0,turn:b.sp<.2?Math.sin(t*.6+i*3)*.45:0});m.grip=b.team==='hunt'&&hunt;m.pose(g.rot,g.root);w.feet(i,x,z,m.visible?1:0,b.y||0)});
     game.doors.forEach((d,i)=>{const o=ease(d.v)*1.62,m=doors[i].material.uniforms.uModel.value;d.axis==='x'?m.makeRotationY(o).setPosition(d.x,d.y,d.z-.545):m.makeRotationY(-o).setPosition(d.x-.545,d.y,d.z)});
     game.movers.forEach((m,i)=>{const v=heavy[i],k=Math.hypot(m.x-v.px,m.z-v.pz)>1.5?1:1-Math.exp(-dt*(shared?16:30));v.px=lerp(v.px,m.x,k);v.pz=lerp(v.pz,m.z,k);v.material.uniforms.uModel.value.makeTranslation(v.px,m.y,v.pz)});
     lids.forEach((l,i)=>l?.set(game.lids[i].v));
@@ -128,8 +129,8 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
     game.chains.forEach((c,i)=>{const top=Math.min(c.y,3.6)+(c.Y||0);chain[i].material.uniforms.uModel.value.makeRotationZ(c.swing*.32*Math.sin(t*3.1+i)).multiply(rot.makeRotationX(c.swing*.2*Math.cos(t*2.7))).setPosition(c.x,top,c.z)});
     // me
     const mx=lerp(me.px,me.x,a),mz=lerp(me.pz,me.z,a),cam=w.cam,spot=me.spot!=null?SPOTS[me.spot]:null;let hideType=0;
-    {const y=lerp(me.pyy||0,me.y||0,a),air=(me.y||0)>(me.floor||0)+.03;st.fy=st.fy==null||air||Math.abs(y-st.fy)>.7?y:lerp(st.fy,y,1-Math.exp(-dt*15))}   // steps feel like a slope, not a ladder
-    st.eye=lerp(st.eye,me.crouch?.93:1.66,1-Math.exp(-dt*9));const run=me.sp>3.4;st.bob+=me.sp*dt*(run?2.15:3.6);const by=Math.abs(Math.cos(st.bob))*(run?.055:.028)*clamp(me.sp/2.5),bx=Math.sin(st.bob)*(run?.035:.018)*clamp(me.sp/2.5);
+    {const y=lerp(me.pyy||0,me.y||0,a),air=(me.y||0)>(me.floor||0)+.03;st.fy=st.fy==null||air||me.go||Math.abs(y-st.fy)>.7?y:lerp(st.fy,y,1-Math.exp(-dt*15))}   // steps feel like a slope, not a ladder
+    st.eye=lerp(st.eye,me.go?(me.go.k==='ladder'?1.55:1.05):me.slide>0?.52:me.prone?.36:me.crouch?.93:1.66,1-Math.exp(-dt*(me.slide>0?15:9)));const run=me.sp>3.4;st.bob+=me.sp*dt*(run?2.15:3.6);const by=Math.abs(Math.cos(st.bob))*(run?.055:.028)*clamp(me.sp/2.5),bx=Math.sin(st.bob)*(run?.035:.018)*clamp(me.sp/2.5);
     let yaw=st.yaw,pitch=st.pitch,ex=mx+(game.ox||0),ey=st.eye+by+st.fy,ez=mz+(game.oz||0),roll=-bx*.35;
     const air=(me.y||0)>(me.floor||0)+.03;if(!air&&st.air)st.dip=.09;st.air=air;st.dip=lerp(st.dip||0,0,1-Math.exp(-dt*9));ey-=st.dip;
     st.lean=lerp(st.lean||0,spot||st.over||st.paused?0:(keys.leanr?1:0)-(keys.leanl?1:0),1-Math.exp(-dt*10));if(Math.abs(st.lean)>.01){const lx=-Math.cos(yaw)*st.lean,lz=Math.sin(yaw)*st.lean,k=Math.min(1,ray(ex,ey,ez,ex+lx*.62,ey,ez+lz*.62,game.doors))*.62-.14;ex+=lx*Math.max(0,Math.min(.46,k));ez+=lz*Math.max(0,Math.min(.46,k));ey-=.05*Math.abs(st.lean);roll-=st.lean*.17}
@@ -137,6 +138,8 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
     const hit=me.caughtAt&&st.hit&&t-st.hit<1.5?t-st.hit:-1;if(hit>=0){const k=Math.exp(-hit*3);yaw+=Math.sin(hit*30)*.05*k;pitch=lerp(pitch,-.62,Math.sin(clamp(hit/1.5)*Math.PI));roll+=Math.sin(hit*22)*.06*k}
     if(st.over&&game.winner?.length){const b=game.winner[0],s=b.spot!=null?SPOTS[b.spot]:null,q=t-st.endAt,cx=st.wx=s?s.ex:b.x,cz=st.wz=s?s.ez:b.z,cy=st.wy=s?s.y:b.y||0;if(st.camFor!==game.round){st.camFor=game.round;let k=-9;for(let i=0;i<24;i++){const a=b.yaw+(i%2?1:-1)*(i>>1)*.27+.45;let c=1;for(const da of[-.16,0,.16])for(const y of[.7,1.45])c=Math.min(c,ray(cx,cy+y,cz,cx+Math.sin(a+da)*3.1,cy+y,cz+Math.cos(a+da)*3.1,game.doors));const v=Math.min(1,c)-i*.012;if(v>k){k=v;st.camA=a}}}
       const an=st.camA+Math.sin(q*.3)*.12;let R=2.7-.05*q;const f=ray(cx,cy+1.4,cz,cx+Math.sin(an)*R,cy+1.5,cz+Math.cos(an)*R,game.doors);if(f<1)R=Math.max(.9,R*f-.15);ex=cx+Math.sin(an)*R;ez=cz+Math.cos(an)*R;ey=cy+1.45;yaw=an+Math.PI;pitch=-.04;roll=0;hideType=0;if(s){b.spot=null;b.x=b.px=s.ex;b.z=b.pz=s.ez;b.y=s.y}}
+    {const q=me.slide>0?1:0;st.tilt=lerp(st.tilt||0,q,1-Math.exp(-dt*10));roll+=st.tilt*.07;if(me.dodging>0)roll+=.09*Math.sin((me.ddir||0)-yaw);if(me.go&&me.go.k!=='ladder')pitch-=.10*Math.sin(Math.PI*clamp(me.go.t/me.go.T))}
+    st.back=lerp(st.back||0,keys.back&&!spot&&!st.over&&!st.paused?1:0,1-Math.exp(-dt*16));if(st.back>.004){yaw+=Math.PI*ease(st.back);pitch*=1-st.back}   // a glance over the shoulder: you keep running the way you were
     cam.position.set(ex,ey,ez);cam.rotation.set(pitch,yaw+Math.PI,roll,'YXZ');const fov=(run?76:72)+(spot?-4:0);if(Math.abs(cam.fov-fov)>.05){cam.fov=lerp(cam.fov,fov,1-Math.exp(-dt*6));cam.updateProjectionMatrix()}
     if(!st.over)fx?.ears(ex,ey,ez,yaw);
     // torches: only hunters carry one, so a hider can see them coming
@@ -145,12 +148,16 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address})
     else if(hunt)for(const b of game.bodies)if(b.team==='hunt'&&b!==me&&t-b.caughtAt>2){const v=bodies[b.id];T.push({x:b.x+Math.sin(v.yaw)*.42-Math.cos(v.yaw)*.2,y:(b.y||0)+(b.crouch?.8:1.22),z:b.z+Math.cos(v.yaw)*.42+Math.sin(v.yaw)*.2,yaw:v.yaw+Math.sin(v.ph)*.05+(b.sp<.2?Math.sin(t*.9+b.id*2)*.5:0),p:-.09+Math.cos(v.ph*2)*.03,k:.8,d:hyp(b.x-ex,b.z-ez,((b.y||0)-(me.y||0))*2)})}
     T.sort((p,q)=>p.d-q.d);for(let i=0;i<4;i++){const q=T[i],P=U.uFp.value[i],D=U.uFd.value[i];if(!q||q.d>32){D.w=0;continue}const c=Math.cos(q.p),dx=Math.sin(q.yaw)*c,dy=Math.sin(q.p),dz=Math.cos(q.yaw)*c;P.set(q.x,q.y,q.z,Math.min(22,ray(q.x,q.y,q.z,q.x+dx*22,q.y+dy*22,q.z+dz*22,game.doors)*22));D.set(dx,dy,dz,q.k)}
     // my own hands and sleeves
-    const hunting=me.team==='hunt',look=hunting&&hunt&&st.torch;st.reach=lerp(st.reach,hit>=0?1:0,1-Math.exp(-dt*8));st.show=lerp(st.show||0,!spot&&!st.over?1:0,1-Math.exp(-dt*9));arms.visible=st.show>.02;
+    const hunting=me.team==='hunt',look=hunting&&hunt&&st.torch;st.reach=lerp(st.reach,hit>=0?1:0,1-Math.exp(-dt*8));st.show=lerp(st.show||0,!spot&&!st.over&&st.back<.05?1:0,1-Math.exp(-dt*9));arms.visible=st.show>.02;
     if(arms.visible){const s=Math.sin(st.bob),c2=Math.cos(st.bob*2),go=clamp(me.sp/2.5),mv=Math.hypot(Math.sin(yaw),1)&&(keys.f||keys.b||keys.l||keys.r)&&me.sp>.2,fx1=Math.sin(yaw),fz1=Math.cos(yaw);
       const pushing=keys.f&&mv&&game.movers.some(m=>{const dx=clamp(me.x,m.x-m.hx,m.x+m.hx)-me.x,dz=clamp(me.z,m.z-m.hz,m.z+m.hz)-me.z,d=hyp(dx,dz);return Math.abs(m.y-(me.y||0))<.5&&d<.45&&(dx*fx1+dz*fz1)/(d||1)>.6});
       const breath=Math.sin(t*1.5)*.004,arm=(q,i)=>{const h=HANDS[i],k=1-Math.exp(-dt*(q.fast||11));for(const n of['w','L','P','e'])h[n].lerp(tv.set(...q[n]),k);h.pose=q.pose;h.torch=!!q.torch};
       for(const i of[0,1]){const S=i?-1:1,sw=s*S*go;let q;
         if(hit>=0)q={w:[S*.17,-.05,-.36],L:[-S*.15,1,-.15],P:[0,-.1,-1],e:[S*.27,-.29,-.2],pose:'flat',fast:16};
+        else if(me.go&&me.go.k==='ladder'){const r=Math.sin(me.go.t*7+(i?Math.PI:0));q={w:[S*.17,-.02+.13*r,-.38],L:[-S*.1,1,-.35],P:[0,-.3,-1],e:[S*.27,-.29+.1*r,-.2],pose:'grip',fast:22}}
+        else if(me.go){const u=clamp(me.go.t/me.go.T);q={w:[S*.21,-.14-.16*u,-.40],L:[-S*.25,.25,-1],P:[0,-1,-.2],e:[S*.33,-.36-.1*u,-.17],pose:'flat',fast:24}}
+        else if(me.slide>0)q=i?{w:[-.30,-.30,-.30],L:[-.6,-.3,-.7],P:[.1,-1,0],e:[-.36,-.45,-.05],pose:'flat',fast:16}:{w:[.20,-.17,-.38],L:[-.3,.5,-.8],P:[-.9,-.3,.1],e:[.32,-.4,-.17],pose:'rest',fast:16};
+        else if(me.prone){const r=mv?Math.sin(t*5+(i?Math.PI:0)):0;q={w:[S*.20,-.19,-.40-.07*r],L:[-S*.35,.08,-1],P:[0,-1,.05],e:[S*.36,-.23,-.18-.07*r],pose:'flat',fast:12}}
         else if(pushing)q={w:[S*.17,-.20+breath,-.37+.012*sw],L:[-S*.12,1,-.35],P:[0,-.35,-1],e:[S*.28,-.40,-.14],pose:'flat',fast:14};
         else if((me.searching||me.press)&&!i)q={w:[.13,-.13,-.47+.02*Math.sin(t*9)],L:[-.15,.12,-1],P:[-.3,-1,0],e:[.27,-.31,-.26],pose:'rest',fast:14};
         else if(look&&!i)q={w:[.205+.006*s*go,-.205+.007*c2*go+breath,-.37],L:[-.86,.36,-.02],P:[.38,.86,.05],e:[.31,-.44,-.2],pose:'grip',torch:true};

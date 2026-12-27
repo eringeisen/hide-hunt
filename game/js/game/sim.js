@@ -1,7 +1,7 @@
 // The rules. No graphics, no browser: the same file can run on a server.
 // Eight bodies are always in play. A person or the computer drives each one through the same inputs.
-import{boxes,doors as DOORS,spots as SPOTS,props as PROPS,chains as CHAINS,movers as MOVERS,UP,surfaceAt,placeAt,START,SIZE}from'./map.js';
-export const RULES={seats:8,hide:30,hunt:270,end:10,lastCall:60,walk:2.5,run:4.7,hunterRun:4.85,crouch:1.25,quiet:1.5,jump:4.25,fall:12,reach:1.7,touch:.95,search:.9,hold:.28,grace:4,risk:[40,68,95]};
+import{boxes,doors as DOORS,spots as SPOTS,props as PROPS,chains as CHAINS,movers as MOVERS,ladders as LADDERS,UP,surfaceAt,placeAt,START,SIZE}from'./map.js';
+export const RULES={seats:8,hide:30,hunt:270,end:10,lastCall:60,walk:2.5,run:4.7,hunterRun:4.85,crouch:1.25,quiet:1.5,jump:4.25,fall:12,crawl:.85,slide:.72,dodge:8,reach:1.7,touch:.95,search:.9,hold:.28,grace:4,risk:[40,68,95]};
 const STEP=.32,R=.27,   // STEP: the highest step you can walk up without jumping
   BOTS=['Rook','Wren','Flint','Sable','Moss','Juno','Bracken','Ash','Corvid','Tamsin','Holt','Vesper','Dray','Lark'];
 const hyp=Math.hypot,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -35,7 +35,7 @@ for(let j=0;j<H;j++)for(let i=0;i<W;i++){const x=i/2+.25,z=j/2+.25,t=new Set([0]
   let k=0;for(const y of[...t].sort((p,q)=>p-q))if(k<LV&&free(x,z,1.75,y))level[(j*W+i)*LV+k++]=y}
 for(let n=0;n<NN;n++){const l=links[n]=[];if(level[n]<0)continue;const c=(n/LV)|0,i=c%W,j=(c/W)|0,y=level[n],ok=(I,J)=>{if(I<0||J<0||I>=W||J>=H)return -1;for(let k=0;k<LV;k++){const q=(J*W+I)*LV+k;if(level[q]>=0&&Math.abs(level[q]-y)<=.45)return q}return -1};
   for(let q=-1;q<=1;q++)for(let p=-1;p<=1;p++){if(!p&&!q)continue;const k=ok(i+p,j+q);if(k<0||p&&q&&(ok(i+p,j)<0||ok(i,j+q)<0))continue;l.push(k,p&&q?1.414:1)}}
-const near=(x,z,y=0)=>{const ci=clamp(Math.floor(x*2),0,W-1),cj=clamp(Math.floor(z*2),0,H-1);let b=-1,bd=99;for(let r=0;r<5&&b<0;r++)for(let q=-r;q<=r;q++)for(let p=-r;p<=r;p++){const I=ci+p,J=cj+q;if(I<0||J<0||I>=W||J>=H)continue;for(let k=0;k<LV;k++){const n=(J*W+I)*LV+k;if(level[n]<0||Math.abs(level[n]-y)>1.2)continue;const d=hyp(I/2+.25-x,J/2+.25-z)+Math.abs(level[n]-y);if(d<bd){bd=d;b=n}}}return b};
+const near=(x,z,y=0)=>{const ci=clamp(Math.floor(x*2),0,W-1),cj=clamp(Math.floor(z*2),0,H-1);let b=-1,bd=99;for(let r=0;r<5&&b<0;r++)for(let q=-r;q<=r;q++)for(let p=-r;p<=r;p++){const I=ci+p,J=cj+q;if(I<0||J<0||I>=W||J>=H)continue;for(let k=0;k<LV;k++){const n=(J*W+I)*LV+k;if(level[n]<0||Math.abs(level[n]-y)>2.4)continue;const d=hyp(I/2+.25-x,J/2+.25-z)+Math.abs(level[n]-y);if(d<bd){bd=d;b=n}}}return b};
 const G=new Float32Array(NN),FROM=new Int32Array(NN);
 /** Corners to walk through, as [x,z,y]. avoid: keep away from these. extra: a cost for squares with things in them. */
 export function path(ax,az,bx,bz,avoid,ay=0,by=0,extra){
@@ -52,6 +52,7 @@ export function path(ax,az,bx,bz,avoid,ay=0,by=0,extra){
   if(avoid)return out;const r=[];let a=[ax,az,ay],i=0;while(i<out.length){let k=Math.min(out.length-1,i+14);while(k>i&&!clear(a,out[k]))k--;r.push(out[k]);a=out[k];i=k+1}return r;
 }
 
+const BIG=1e3;
 export class Game{
   constructor({random=Math.random,only=false}={}){
     this.rnd=random;this.only=only;this.goal=1;   // only: nobody but real people. Empty seats sit out as team 'out'
@@ -71,7 +72,7 @@ export class Game{
     const wait=this.only&&this.people.length<2;if(!wait)this.round++;this.phase=wait?'wait':'hide';this.left=wait?0:RULES.hide;this.goal=1;this.winner=null;this.event=null;this.nextEvent=35+this.rnd()*20;this.nextCall=0;this.gone.clear();
     const B=this.only?this.people:this.bodies,last=B.filter(b=>b.started),pool=B.filter(b=>!b.started),h=wait?null:(pool.length?pool:B)[Math.floor(this.rnd()*(pool.length?pool.length:B.length))];last.forEach(b=>b.started=pool.length?b.started:false);if(h)h.started=true;
     const at=[...START.hide].sort(()=>this.rnd()-.5);let k=0;
-    for(const b of this.bodies){const s=b===h?START.hunt:[...(at[k++]||at[0]),this.rnd()*6.28];Object.assign(b,{team:b===h?'hunt':this.only&&!b.key?'out':'hide',x:s[0],z:s[1],yaw:s[2],pitch:0,sp:0,y:0,vy:0,spot:null,crouch:false,searching:null,press:null,stride:0,loud:0,anchor:null,risk:0,stage:0,safe:0,caughtAt:0,mind:{next:this.rnd()*.4,route:null},caught:0})}
+    for(const b of this.bodies){const s=b===h?START.hunt:[...(at[k++]||at[0]),this.rnd()*6.28];Object.assign(b,{team:b===h?'hunt':this.only&&!b.key?'out':'hide',x:s[0],z:s[1],yaw:s[2],pitch:0,sp:0,y:0,vy:0,spot:null,crouch:false,searching:null,press:null,prone:false,slide:0,dodging:0,dodgeAt:0,go:null,wasC:false,stride:0,loud:0,anchor:null,risk:0,stage:0,safe:0,caughtAt:0,mind:{next:this.rnd()*.4,route:null},caught:0})}
     this.props=PROPS.map(p=>({...p,vx:0,vz:0,spin:0,roll:0,tip:0,next:0}));this.chains=CHAINS.map(c=>({...c,swing:0,next:0,hits:0}));for(const d of this.doors){d.v=d.to=0;d.at=-99}for(const l of this.lids){l.v=l.to=0;l.been=false}
     for(const m of this.movers){const o=MOVERS[m.id];m.x=o.x;m.z=o.z;m.slid=0}this.seenSpots=new Map();this.emit('round',{n:this.round,wait});
   }
@@ -82,7 +83,7 @@ export class Game{
   catchBody(b,by){
     if(this.phase!=='hunt'||b.team!=='hide'||by.team!=='hunt'||this.time<b.safe)return false;
     if(b.spot!=null){const s=SPOTS[b.spot];b.x=s.ex;b.z=s.ez;b.y=s.y;b.spot=null}
-    b.team='hunt';b.caughtAt=this.time;b.crouch=false;b.mind={next:1.6,route:null};b.risk=b.stage=0;by.caught++;
+    b.team='hunt';b.caughtAt=this.time;b.crouch=b.prone=false;b.slide=0;b.go=null;b.mind={next:1.6,route:null};b.risk=b.stage=0;by.caught++;
     const left=this.hiders.length;this.emit('caught',{id:b.id,name:b.name,by:by.id,byName:by.name,left,x:b.x,y:b.y,z:b.z});
     if(left<=this.goal)left?this.finish(this.hiders):this.finish([by],true);return true;
   }
@@ -114,7 +115,7 @@ export class Game{
       if(old?.round===this.round&&old.team==='hide'&&this.phase==='hunt')return null;b=seats[0];
       const s=hunting?START.hunt:START.hide.find(q=>!this.people.some(p=>hyp(p.x-q[0],p.z-q[1])<.7))||START.hide[0];
       Object.assign(b,{team:hunting?'hunt':'hide',x:s[0],z:s[1],yaw:s[2]??this.rnd()*6.28,pitch:0,caughtAt:0,started:false})}
-    Object.assign(b,{key,name,in:{yaw:b.yaw,pitch:0},sp:0,y:0,vy:0,spot:null,searching:null,press:null,anchor:null,risk:0,stage:0});this.gone.delete(key);if(b.team==='hide')b.safe=this.time+RULES.grace;
+    Object.assign(b,{key,name,in:{yaw:b.yaw,pitch:0},sp:0,y:0,vy:0,spot:null,searching:null,press:null,prone:false,slide:0,dodging:0,dodgeAt:0,go:null,wasC:false,anchor:null,risk:0,stage:0});this.gone.delete(key);if(b.team==='hide')b.safe=this.time+RULES.grace;
     this.emit('join',{id:b.id,name,team:b.team});return b;
   }
   /** After somebody real leaves and nobody takes over: is there still a round to play? */
@@ -147,12 +148,12 @@ export class Game{
   }
   use(b,f){
     if(!f)return;
-    if(f.type==='door'){const d=f.door,to=d.to?0:1,soft=b.crouch;d.to=to;d.rate=soft?.6:to?3:4.2;d.at=this.time;const base={metal:12,rust:15,wood:9}[d.kind];this.noise(soft?'creak':(to?'door':'slam')+{metal:'M',rust:'R',wood:'W'}[d.kind],d.x,d.z,soft?base*.3:to?base:base*1.25,{id:b.id,y:d.y+1.2,up:1.2})}
+    if(f.type==='door'){const d=f.door,to=d.to?0:1,soft=b.crouch;d.to=to;d.rate=soft?.6:to?3:4.2;d.at=this.time;const base={metal:12,rust:15,wood:9}[d.kind]*(b.sp>3.4?1.35:1);if(b.sp>3.4)d.rate=8;this.noise(soft?'creak':(to?'door':'slam')+{metal:'M',rust:'R',wood:'W'}[d.kind],d.x,d.z,soft?base*.3:to?base:base*1.25,{id:b.id,y:d.y+1.2,up:1.2})}
     else if(f.type==='shut'||f.type==='lid'){const l=this.lids[f.spot.id];if(f.type==='lid'&&this.bodies.some(o=>o.spot===f.spot.id)){this.emit('taken',{id:b.id});return}l.to=l.to?0:1;this.noise(LID(f.spot,l.to),f.spot.x,f.spot.z,LOUD[f.spot.type]*(b.crouch?.35:.8),{id:b.id,y:f.spot.y+.9,up:.9})}
     else if(f.type==='hide'){if(this.bodies.some(o=>o.spot===f.spot.id)){this.emit('taken',{id:b.id});return}b.spot=f.spot.id;const l=this.lids[f.spot.id];if(f.spot.lid){l.v=1;l.to=0}b.x=f.spot.x;b.z=f.spot.z;b.yaw=f.spot.yaw;b.crouch=false;b.sp=0;b.y=f.spot.y;b.vy=0;this.noise(LID(f.spot,0),f.spot.x,f.spot.z,b.wasCrouch?3:LOUD[f.spot.type],{id:b.id,y:f.spot.y+.9,up:.9});this.emit('spot',{id:f.spot.id,by:b.id})}
     else if(f.type==='exit'){const s=f.spot;b.spot=null;if(s.lid)this.lids[s.id].to=1;b.x=s.ex;b.z=s.ez;b.y=s.y;b.vy=0;b.wasCrouch=false;this.noise(LID(s,1),s.x,s.z,LOUD[s.type],{id:b.id,y:s.y+.9,up:.9});this.emit('spot',{id:s.id,by:b.id})}
   }
-  search(b,s){this.noise(LID(s,1),s.x,s.z,9,{id:b.id,y:s.y+.9,up:.9});this.emit('spot',{id:s.id,by:b.id,search:true});this.seenSpots.set(s.id,this.time);if(s.lid){this.lids[s.id].to=1;this.lids[s.id].been=true}const f=this.bodies.find(o=>o.spot===s.id&&o.team==='hide');if(f)this.catchBody(f,b);else this.emit('empty',{id:b.id})}
+  search(b,s){this.noise(LID(s,1),s.x,s.z,9,{id:b.id,y:s.y+.9,up:.9});this.emit('spot',{id:s.id,by:b.id,search:true});this.seenSpots.set(s.id,this.time);if(s.lid){this.lids[s.id].to=1;this.lids[s.id].been=true}const f=this.bodies.find(o=>o.team==='hide'&&(o.spot===s.id||o.spot==null&&o.prone&&!s.lid&&Math.abs(o.y-s.y)<.5&&hyp(o.x-s.x,o.z-s.z)<1.25));if(f)this.catchBody(f,b);else this.emit('empty',{id:b.id})}
 
   // ---------- one tick ----------
   step(dt){
@@ -163,30 +164,65 @@ export class Game{
     for(const b of this.bodies){if(b.team==='out')continue;if(!b.key)this.think(b,dt);this.move(b,dt)}
     this.things(dt);
     if(this.phase==='hunt')for(const h of this.bodies)if(h.team==='hunt'&&this.time-h.caughtAt>1.5)for(const b of this.bodies){
-      if(b.team!=='hide'||b.spot!=null||Math.abs(b.y-h.y)>1.1)continue;const d=hyp(b.x-h.x,b.z-h.z,(b.y-h.y)*.5);
-      if(d<(h.in.tag?RULES.reach+.25:RULES.touch)+(h.key?this.slack:0)&&(d<.8||(Math.sin(h.yaw)*(b.x-h.x)+Math.cos(h.yaw)*(b.z-h.z))/d>.35)&&ray(h.x,h.y+1.1,h.z,b.x,b.y+.8,b.z,this.doors)>=1)this.catchBody(b,h);if(this.phase!=='hunt')return}
-    for(const b of this.bodies)b.in.use=b.in.tag=b.in.jump=false;
+      if(b.team!=='hide'||b.spot!=null||Math.abs(b.y-h.y)>1.1||b.dodging>.06)continue;const d=hyp(b.x-h.x,b.z-h.z,(b.y-h.y)*.5);
+      if(d<(h.in.tag?RULES.reach+.25:RULES.touch)+(h.key?this.slack:0)&&(d<.8||(Math.sin(h.yaw)*(b.x-h.x)+Math.cos(h.yaw)*(b.z-h.z))/d>.35)&&ray(h.x,h.y+1.1,h.z,b.x,b.y+(b.prone?.25:.8),b.z,this.doors)>=1)this.catchBody(b,h);if(this.phase!=='hunt')return}
+    for(const b of this.bodies)b.in.use=b.in.tag=b.in.jump=b.in.dodge=false;
   }
   move(b,dt){
     const i=b.in;b.loud=Math.max(0,b.loud-dt*9);
     if(i.yaw!=null)b.yaw=i.yaw;if(i.pitch!=null)b.pitch=i.pitch;
     const frozen=this.phase==='end'||(this.phase==='hide'&&b.team==='hunt')||(b.caughtAt&&this.time-b.caughtAt<1.4&&b.team==='hunt');
-    if(frozen){b.sp=0;b.searching=null;return}
+    if(frozen){b.sp=0;b.searching=null;b.go=null;b.slide=0;return}
+    if(b.go){this.carry(b,dt);return}
     if(i.use&&!b.searching){const f=this.focus(b);if(f?.type==='search')b.searching={spot:f.spot,t:0};else if(f?.type==='hide'&&f.spot.lid)b.press={spot:f.spot,t:0};else{b.wasCrouch=b.crouch;this.use(b,f)}}
     // tap to open or shut it, hold to climb in
     if(b.press&&!this.replaying){const p=b.press,s=p.spot;p.t+=dt;if(hyp(s.ex-b.x,s.ez-b.z)>1.5||b.team!=='hide')b.press=null;else if(p.t>=RULES.hold){b.press=null;b.wasCrouch=b.crouch;this.use(b,{type:'hide',spot:s})}else if(!i.hold){b.press=null;this.use(b,{type:'lid',spot:s})}if(b.spot!=null)return}
     if(b.searching){b.sp=0;const s=b.searching;if(i.f||i.s)b.searching=null;else if((s.t+=dt)>=RULES.search){b.searching=null;this.search(b,s.spot)}return}
     if(b.spot!=null){b.sp=0;return}
-    b.crouch=!!i.crouch||!free(b.x,b.z,1.75,b.y)&&!!b.crouch;this.fall(b,i,dt);const grounded=b.y-b.floor<.03;const mag=Math.min(1,hyp(i.f||0,i.s||0));
-    const v=mag*(b.crouch?RULES.crouch:i.walk?RULES.quiet:i.run&&(i.f||0)>0?(b.team==='hunt'?RULES.hunterRun:RULES.run):RULES.walk);b.sp+=(v-b.sp)*Math.min(1,dt*9);
+    const low=b.y-(b.floor||0)<.05;
+    // crouching at a run turns into a slide
+    if(i.crouch&&!b.wasC&&b.sp>3.4&&low&&b.slide<=-.7){b.slide=RULES.slide;b.sdir=b.yaw+Math.atan2(-(i.s||0),i.f||1);if(!this.replaying)this.noise('land',b.x,b.z,7,{id:b.id,y:b.y+.1,v:this.ground(b)})}
+    b.wasC=!!i.crouch;b.slide=Math.max(-1,b.slide-dt);const sliding=b.slide>0;
+    b.prone=(!!i.prone&&!sliding&&low)||(b.prone||b.crouch||sliding)&&!free(b.x,b.z,1.2,b.y);
+    b.crouch=!!i.crouch||b.prone||sliding||!free(b.x,b.z,1.75,b.y)&&!!b.crouch;
+    if(i.jump&&!b.prone&&low&&!sliding){const g=this.hurdle(b);if(g){b.go=g;b.crouch=false;this.carry(b,dt);return}}
+    this.fall(b,i,dt);const grounded=b.y-b.floor<.03;const mag=Math.min(1,hyp(i.f||0,i.s||0));
+    if(i.dodge&&grounded&&!b.prone&&!sliding&&this.time>=b.dodgeAt){b.dodgeAt=this.time+RULES.dodge;b.dodging=.24;b.ddir=mag?b.yaw+Math.atan2(-(i.s||0),i.f||0):b.yaw+Math.PI;if(!this.replaying)this.noise('step',b.x,b.z,9,{id:b.id,y:b.y+.1,v:this.ground(b)})}
+    if(sliding||b.dodging>0){const dash=!sliding;b.dodging=Math.max(0,b.dodging-dt);const v=dash?8.2:2.1+3.7*Math.pow(b.slide/RULES.slide,.7),a=dash?b.ddir:b.sdir;b.sp=dash?2.4:v;this.slide(b,Math.sin(a)*v*dt,Math.cos(a)*v*dt,dash?1.75:.62,null);return}
+    const v=mag*(b.prone?RULES.crawl:b.crouch?RULES.crouch:i.walk?RULES.quiet:i.run&&(i.f||0)>0?(b.team==='hunt'?RULES.hunterRun:RULES.run):RULES.walk);b.sp+=(v-b.sp)*Math.min(1,dt*9);
     if(b.sp<.05||!mag){if(!mag&&b.sp<.3)b.sp=0;if(!mag)return}
-    const a=b.yaw+Math.atan2(-(i.s||0),i.f||0);const dx=Math.sin(a)*b.sp*dt,dz=Math.cos(a)*b.sp*dt,h=b.crouch?1.2:1.75,ox=b.x,oz=b.z;
+    const a=b.yaw+Math.atan2(-(i.s||0),i.f||0);const dx=Math.sin(a)*b.sp*dt,dz=Math.cos(a)*b.sp*dt,h=b.prone?.62:b.crouch?1.2:1.75,ox=b.x,oz=b.z;
     this.slide(b,dx,dz,h,grounded?b:null);const went=hyp(b.x-ox,b.z-oz);
-    if(grounded)b.stride+=went;const len=b.crouch?.62:b.sp>3.4?1.45:b.sp<1.8?.68:.82;
-    if(b.stride>len){b.stride=0;const s=this.under(b),k={concrete:1,metal:1.3,water:1.35,glass:1.9,carpet:.55}[s],base=b.crouch?2.1:b.sp>3.4?13:b.sp<1.8?3.2:6;b.foot=!b.foot;this.noise('step',b.x,b.z,base*k,{id:b.id,y:b.y+.1,v:s==='concrete'?0:{metal:1,water:2,glass:3,carpet:4}[s]})}
+    if(grounded)b.stride+=went;const len=b.prone?.55:b.crouch?.62:b.sp>3.4?1.45:b.sp<1.8?.68:.82;
+    if(b.stride>len){b.stride=0;const s=this.under(b),k={concrete:1,metal:1.3,water:1.35,glass:1.9,carpet:.55}[s],base=b.prone?1.4:b.crouch?2.1:b.sp>3.4?13:b.sp<1.8?3.2:6;b.foot=!b.foot;this.noise('step',b.x,b.z,base*k,{id:b.id,y:b.y+.1,v:s==='concrete'?0:{metal:1,water:2,glass:3,carpet:4}[s]})}
     // things you brush against
     if(!this.replaying)if(b.y<.4)for(const p of this.props){const dx=p.x-b.x,dz=p.z-b.z,d=hyp(dx,dz),r=R+PR[p.kind];if(d<r&&d>.001){const f=b.sp;p.x=b.x+dx/d*r;p.z=b.z+dz/d*r;if(this.time>p.next&&f>.5){p.vx=dx/d*f*KICK[p.kind];p.vz=dz/d*f*KICK[p.kind];p.spin=(this.rnd()-.5)*f*4;p.next=this.time+.45;p.tip=1;this.noise(p.kind,p.x,p.z,NOISY[p.kind]*(.35+f*.28),{id:b.id,v:clamp(f/4,.2,1)});p.roll=this.time+.35}}}
     if(!this.replaying)for(const c of this.chains)if(Math.abs(c.Y-b.y)<1&&hyp(c.x-b.x,c.z-b.z)<.42&&this.time>c.next){c.swing=clamp(b.sp/3,.3,1);c.next=this.time+3.2;c.hits=4;c.beat=this.time+.5;this.noise('chain',c.x,c.z,5+b.sp*2.2,{id:b.id,y:c.Y+1.6,up:1.6})}
+  }
+  // ---------- over, up and along ----------
+  /** The highest solid thing at this point that is in the way of someone standing at height y. */
+  topAt(x,z,y){let t=0;const see=(q,c)=>{if(q.b[1]>y+STEP&&q.a[1]<y+1.5&&x>q.a[0]-.02&&x<q.b[0]+.02&&z>q.a[2]-.02&&z<q.b[2]+.02)t=Math.max(t,c?q.b[1]:BIG)};
+    for(const q of cellOf(solidAt,x,z))see(q,q.climb);for(const m of this.movers)if(Math.abs(m.x-x)<1&&Math.abs(m.z-z)<1)see(moverBox(m),true);for(let j=0;j<DB.length;j++)if(this.doors[j].v<.55)see(DB[j],false);return t}
+  room(x,z,h,y){return free(x,z,h,y)&&!this.movers.some(m=>m.y+m.h>y+STEP&&m.y<y+h&&Math.abs(m.x-x)<m.hx+R&&Math.abs(m.z-z)<m.hz+R)}
+  /** What pressing jump would do here: vault it, climb onto it, or take a ladder. null: just jump. */
+  hurdle(b){
+    const fx=Math.sin(b.yaw),fz=Math.cos(b.yaw),y=b.y,at=(k,x1,z1,y1,top,T)=>({k,t:0,T,x0:b.x,z0:b.z,y0:y,x1,z1,y1,top});
+    for(const l of LADDERS){if(Math.abs(l.y0-y)<.5&&hyp(l.x-b.x,l.z-b.z)<.75&&fx*Math.sin(l.yaw)+fz*Math.cos(l.yaw)>.4)return at('ladder',l.tx,l.tz,l.y1,l.y1,.5+(l.y1-l.y0)*.42);
+      if(Math.abs(l.y1-y)<.5&&hyp(l.tx-b.x,l.tz-b.z)<1.1&&fx*Math.sin(l.yaw)+fz*Math.cos(l.yaw)<-.5)return at('ladder',l.x,l.z,l.y0,l.y1,.5+(l.y1-l.y0)*.3)}
+    let d0=0,top=0;for(let d=.1;d<.86&&!top;d+=.04){top=this.topAt(b.x+fx*d,b.z+fz*d,y);d0=d}
+    const h=top-y;if(!top||h>2.3)return null;
+    if(h<=1.25){let far=top;for(let d=d0+.3;d<=d0+1.75;d+=.09){const x=b.x+fx*d,z=b.z+fz*d,t=this.topAt(x,z,y);if(t>top+.25)break;far=Math.max(far,t);if(t)continue;const f=floorAt(x,z,y),y1=f>y-.5?f:y;if(!this.room(x,z,1.2,y1))continue;const mx=b.x+fx*(d0+.05),mz=b.z+fz*(d0+.05);if(!free(mx,mz,.95,top))break;return at('vault',x,z,y1,far,.34+.09*d)}}
+    for(const u of[.4,.32,.5]){const x=b.x+fx*(d0+u),z=b.z+fz*(d0+u),t=this.topAt(x,z,y);if(!t||Math.abs(t-top)>.3||!this.room(x,z,1.2,t))continue;return at('mantle',x,z,t,t,.34+.26*h)}
+    return null;
+  }
+  /** Carry someone through a vault, a climb or a ladder. */
+  carry(b,dt){
+    const g=b.go;if(!g.t&&!this.replaying)this.noise('soft',b.x,b.z,g.k==='ladder'?7:5,{id:b.id,y:b.y+.8,up:.8});g.t+=dt;const u=Math.min(1,g.t/g.T),e=u*u*(3-2*u);let k,y;
+    if(g.k==='vault'){k=e;y=g.y0+(g.y1-g.y0)*u+(g.top+.06-Math.max(g.y0,g.y1))*Math.pow(Math.sin(Math.PI*u),.75)}
+    else if(g.k==='mantle'){const r=Math.min(1,u/.68);y=g.y0+(g.y1-g.y0)*r*r*(3-2*r);k=Math.max(0,(u-.5)/.5);k=k*k*(3-2*k)}
+    else{const up=g.y1>g.y0,r=up?Math.min(1,u/.82):Math.max(0,(u-.18)/.82);y=g.y0+(g.y1-g.y0)*r;k=up?Math.max(0,(u-.8)/.2):Math.min(1,u/.2);if(!this.replaying&&Math.floor(u*9)!==Math.floor((u-dt/g.T)*9))this.noise('step',b.x,b.z,7,{id:b.id,y,v:1})}
+    b.x=g.x0+(g.x1-g.x0)*k;b.z=g.z0+(g.z1-g.z0)*k;b.y=y;b.floor=y;b.vy=0;b.sp=g.k==='vault'?3:0;b.stride=0;b.wasC=!!b.in.crouch;
+    if(u>=1){b.go=null;b.y=g.y1;b.floor=g.y1;b.crouch=!free(b.x,b.z,1.75,b.y);if(!this.replaying&&g.k!=='ladder')this.noise('land',b.x,b.z,6,{id:b.id,y:b.y+.1,v:this.ground(b)})}
   }
   /** Jumping, falling, steps, and standing on low things. */
   fall(b,i,dt){
@@ -247,13 +283,14 @@ export class Game{
   radio(b){const place=placeAt(b.x,b.z,b.y);this.emit('radio',{place});for(const h of this.hunters)if(!h.key&&this.rnd()<.6)h.mind.tip={place,y:b.y>1.7?UP:0,x:clamp(b.x+(this.rnd()-.5)*8,1,43),z:clamp(b.z+(this.rnd()-.5)*6,1,29)}}
 
   // ---------- the computer's survivors ----------
-  sees(a,b,range){const d=hyp(b.x-a.x,b.z-a.z,b.y-a.y);if(b.spot!=null||d>range)return false;if(d>1.6){const c=((b.x-a.x)*Math.sin(a.yaw)+(b.z-a.z)*Math.cos(a.yaw))/d;if(c<.42)return false}return ray(a.x,a.y+1.6,a.z,b.x,b.y+(b.crouch?.75:1.45),b.z,this.doors)>=1}
+  sees(a,b,range){const d=hyp(b.x-a.x,b.z-a.z,b.y-a.y);if(b.spot!=null||d>range)return false;if(d>1.6){const c=((b.x-a.x)*Math.sin(a.yaw)+(b.z-a.z)*Math.cos(a.yaw))/d;if(c<.42)return false}return ray(a.x,a.y+1.6,a.z,b.x,b.y+(b.prone?.25:b.crouch?.75:1.45),b.z,this.doors)>=1}
   go(b,x,z,avoid,y=0){const m=b.mind;m.route=path(b.x,b.z,x,z,avoid,b.y,y,this.clutter(b));m.i=0;m.stuck=0;m.goal=[x,z,y];return!!m.route}
   think(b,dt){
     const i=b.in={yaw:b.yaw,pitch:0,f:0,s:0,run:false,crouch:false,use:false,hold:false,tag:false},m=b.mind;
     if(this.phase==='end'||(this.phase==='hide'&&b.team==='hunt'))return;
     if((m.next-=dt)<=0){m.next=.18+this.rnd()*.1;b.team==='hunt'?this.hunter(b,m):this.hider(b,m)}
     if(m.look!=null&&!m.route)i.yaw=b.yaw+clamp(wrap(m.look-b.yaw),-3*dt,3*dt);
+    if(b.go)return;if(m.climb>this.time){const o=this.bodies[m.chase];i.yaw=Math.atan2(o.x-b.x,o.z-b.z);i.f=1;i.jump=true;if(b.y>o.y-.4)m.climb=0;return}
     if(m.searchFor){i.hold=true;i.use=!b.searching;i.yaw=Math.atan2(m.searchFor.x-b.x,m.searchFor.z-b.z);if((m.searchT-=dt)<=0)m.searchFor=null;return}
     if(!m.route)return;
     const p=m.route[m.i];if(!p){m.route=null;return}
@@ -263,8 +300,8 @@ export class Game{
     m.stuck=(m.stuck||0)+dt;if(m.stuck>.8){if(m.px!=null&&hyp(b.x-m.px,b.z-m.pz)<.18){const g=m.goal,jam=this.movers.find(q=>Math.abs(q.y-b.y)<1&&Math.abs(q.x-b.x)<q.hx+.6&&Math.abs(q.z-b.z)<q.hz+.6);if(jam){m.jam=jam.id;m.jamT=this.time+12}b.x+=(this.rnd()-.5)*.1;b.z+=(this.rnd()-.5)*.1;if((m.fails=(m.fails||0)+1)>4){m.route=null;m.fails=0}else this.go(b,g[0],g[1],null,g[2])}m.px=b.x;m.pz=b.z;m.stuck=0}
   }
   hunter(b,m){
-    const dark=this.event?.kind==='outage'?.6:1,see=this.hiders.filter(o=>this.time>o.safe&&this.sees(b,o,(o.crouch?(o.sp<.1?5:8):15)*b.skill*dark)).sort((p,q)=>apart(p,b)-apart(q,b))[0];
-    if(see){m.searchFor=null;m.chase=see.id;m.seen={x:see.x,z:see.z,y:see.y,t:this.time};m.run=true;m.job='chase';this.go(b,see.x,see.z,null,see.y);if(!m.route||apart(see,b)<1.2)m.route=[[see.x,see.z]],m.i=0;m.next=.12;return}
+    const dark=this.event?.kind==='outage'?.6:1,see=this.hiders.filter(o=>this.time>o.safe&&this.sees(b,o,(o.prone?(o.sp<.1?3:5):o.crouch?(o.sp<.1?5:8):15)*b.skill*dark)).sort((p,q)=>apart(p,b)-apart(q,b))[0];
+    if(see){m.searchFor=null;m.chase=see.id;m.seen={x:see.x,z:see.z,y:see.y,t:this.time};m.run=true;m.job='chase';if(see.on&&!see.on.walk&&see.y-b.y>.45&&see.y-b.y<2.4&&hyp(see.x-b.x,see.z-b.z)<1.7){m.climb=this.time+.7;m.next=.4}this.go(b,see.x,see.z,null,see.y);if(!m.route||apart(see,b)<1.2)m.route=[[see.x,see.z]],m.i=0;m.next=.12;return}
     if(m.searchFor)return;
     if(m.job==='chase'){const o=this.bodies[m.chase];                         // they ducked in somewhere: check right there
       if(o.team==='hide'&&o.spot!=null&&this.time-m.seen.t<1.2&&apart(o,m.seen)<2.5){m.list=[SPOTS[o.spot]];m.job='check';m.route=null}

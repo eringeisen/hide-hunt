@@ -1,8 +1,8 @@
 {
- "version": "0.4.0",
+ "version": "0.5.0",
  "shell": 1,
  "repo": "eringeisen/hide-hunt",
- "notes": "Gloved hands. A much bigger warehouse: an upper floor, a catwalk over the aisles, metal stairs, tables to hide under, and crates, barrels and carts you can push.",
+ "notes": "New moves: vault, climb, ladders, slide, crawl, dodge and look behind. Crawl under tables and through vents.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -25,36 +25,36 @@
    "sha256": "86366d1d09566e369da8dcc3b1a8eb4b842523ad5c8705e08071f5b788832d84"
   },
   "js/game/keys.js": {
-   "size": 3499,
-   "sha256": "e9b4b4b1b9f1eb17b81e35ada41a495cec32a632a2c43dd53d5908800a162f05"
+   "size": 3668,
+   "sha256": "18940e40e9c4e86b799f9c45ca7fce6c7b1b660b5ecc13676289a09cc62c8c37"
   },
   "js/game/map.js": {
-   "size": 22290,
-   "sha256": "49e472a069bc6d569412bd278b70cc734357f328d422d5371455004217ca6add"
+   "size": 23602,
+   "sha256": "2d5b72a4beff204d2b143e3e8a632f1d131ef0cf3c63c91ad3d1d95d604ebe63"
   },
   "js/game/match.js": {
-   "size": 5719,
-   "sha256": "a8299b5e1fb107ac5bff4ab955c720426e01b9cf7219d5ace2a12ec0983f32fd"
+   "size": 5924,
+   "sha256": "8acb7d807741f9e39ab3147385e6d60f3657df65e07170e5ff5d7844693bab7f"
   },
   "js/game/net.js": {
-   "size": 7812,
-   "sha256": "80e2f408f8648bc3fbb86f3cd39b33bd92db66e294e27eeb48ab9524eaf0047a"
+   "size": 8091,
+   "sha256": "1394ec16edd5532c5683a664cf9aa250e1c02889b3d08b4e01a1bcf5118daf52"
   },
   "js/game/play.js": {
-   "size": 25702,
-   "sha256": "730778cb063c71669fa5aad4bfa15ecf63a67dbf8309bce0a494c50346841121"
+   "size": 28174,
+   "sha256": "0c56f4d83eaf5d17aca4f895e70d6ad9db08229c2628a2114430cf43feaf4ac0"
   },
   "js/game/render.js": {
-   "size": 32096,
-   "sha256": "75b803c9d16f5bc96f4d4be3c9d08dc189141b9cc99bbea734f9f22a136a1c88"
+   "size": 32432,
+   "sha256": "74ca49df529c163fd33284466b2b2e76d559b468d1c4dd1697f15d5e3d08084a"
   },
   "js/game/sfxmap.js": {
    "size": 2125,
    "sha256": "5bca41ddb698527d844adf07383b764cb9db8d11026d5010bf2a5852142dac33"
   },
   "js/game/sim.js": {
-   "size": 33563,
-   "sha256": "2324d5c0cf888a4f3ccbcb76bc81126ebb34de093787bee0c573d8ee1b4685aa"
+   "size": 38435,
+   "sha256": "f53e3299dd488a6b9196b56b2c89b3e9ed5d8dd643c96186ee0a74051f8393b1"
   },
   "js/game/sounds.js": {
    "size": 4707,

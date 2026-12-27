@@ -1,7 +1,7 @@
 // Which key does what. Everyone can change them; choices stay on this computer.
 export const ACTIONS=[ // name, words, usual key, shown on screen while playing
   ['f','Forward','KeyW'],['b','Back','KeyS'],['l','Left','KeyA'],['r','Right','KeyD'],
-  ['run','Run','ShiftLeft','Run'],['walk','Walk quietly','AltLeft','Quiet'],['crouch','Crouch','KeyC','Crouch'],['jump','Jump','Space','Jump'],
+  ['run','Run','ShiftLeft','Run'],['walk','Walk quietly','AltLeft','Quiet'],['crouch','Crouch. Hold to crawl. Tap while running to slide','KeyC','Crouch'],['jump','Jump, climb and vault','Space','Climb'],['dodge','Dodge (needs 8 seconds to recover)','KeyV','Dodge'],['back','Look behind (hold)','KeyX','Behind'],
   ['leanl','Lean left','KeyQ','Lean'],['leanr','Lean right','KeyR','Lean'],['use','Open or shut. Hold to hide inside','KeyE','Open'],['torch','Torch (hunters)','KeyF','Torch'],['who','See who is left (hold)','Tab','Players'],['help','Show or hide the keys','KeyH']];
 const SAVE='hh-keys',usual=()=>Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]]));
 let bind=usual();try{const s=JSON.parse(localStorage.getItem(SAVE)||'{}');for(const a in bind)if(typeof s[a]==='string')bind[a]=s[a]}catch{}

@@ -223,7 +223,9 @@ export function gait(ph,sp,crouch,t,o={}){
   const w=Math.min(1,sp/2.4),r=Math.max(0,Math.min(1,(sp-2.8)/1.6)),s=Math.sin(ph),c=Math.cos(ph),A=(.42+.42*r)*w*(1-.35*crouch),br=Math.sin(t*1.7+(o.seed||0))*.012;
   const thigh=(k,q)=>-k*A-(.18*r*w)-crouch*1.18,knee=q=>Math.max(0,q)*(.75+.95*r)*w+.12*w+crouch*1.75,lean=.06*w+.24*r+crouch*.62;
   const up=o.reach||0;
-  return{root:[0,-crouch*.33-(.02+.03*r)*w*Math.abs(c)*1.2,-crouch*.07],rot:[[lean*.35,s*.07*w,s*.03*w],[lean*.65+br,-s*.14*w,0],[-lean*.75+(o.nod||0),o.turn||0,0],
+const P={root:[0,-crouch*.33-(.02+.03*r)*w*Math.abs(c)*1.2,-crouch*.07],rot:[[lean*.35,s*.07*w,s*.03*w],[lean*.65+br,-s*.14*w,0],[-lean*.75+(o.nod||0),o.turn||0,0],
     [s*A*(.8+.3*r)-crouch*.5-up*1.25,0,.1],[-(.25+1.15*r*w+crouch*.9+up*.35),0,0],[-s*A*(.8+.3*r)-crouch*.5,0,-.1],[-(.25+1.15*r*w+crouch*.9),0,0],
     [thigh(s),0,0],[knee(c),0,0],[thigh(-s),0,0],[knee(-c),0,0]]};
+  if(o.prone){const p=o.prone,m=(i,v)=>{P.rot[i]=P.rot[i].map((q,k)=>q+(v[k]-q)*p)};m(3,[-2.45+.3*s*w,0,.3]);m(4,[-.75-.3*s*w,0,0]);m(5,[-2.45-.3*s*w,0,-.3]);m(6,[-.75+.3*s*w,0,0]);m(7,[-.12+.2*s*w,0,.12]);m(8,[.18-.3*Math.min(0,s)*w,0,0]);m(9,[-.12-.2*s*w,0,-.12]);m(10,[.18+.3*Math.max(0,s)*w,0,0])}   // elbows and knees
+  return P;
 }
