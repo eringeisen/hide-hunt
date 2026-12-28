@@ -16,14 +16,14 @@ this.ev.push(e)}}
   snap(s){
     s.at=performance.now()/1000;this.snaps.push(s);if(this.snaps.length>40)this.snaps.shift();const first=!this.live;this.live=true;
     if(this.map!==s.map)this.setMap(s.map);this.here();
-    this.round=s.rd;this.left=s.left;this.phase=s.ph;this.event=s.ev?{kind:s.ev}:null;this.winner=s.win?s.win.map(i=>this.bodies[i]):null;
+    this.round=s.rd;this.left=s.left;this.phase=s.ph;this.event=s.ev?{kind:s.ev[0],arg:s.ev[1]}:null;this.winner=s.win?s.win.map(i=>this.bodies[i]):null;
     if(first||Math.abs(this.time-s.time)>.5)this.time=s.time;else this.time+=(s.time-this.time)*.08;
     if(s.names)s.names.forEach((n,i)=>this.bodies[i].name=n);
     s.b.forEach((q,i)=>{const b=this.bodies[i],f=q[4];b.team=f&8?'out':f&1?'hunt':'hide';b.key=f&4?'p':null;b.caughtAt=q[7];b.spot=q[5]<0?null:q[5];b.searching=q[6]?{spot:SPOTS[q[6][0]],t:q[6][1]}:null;if(i!==this.my){b.crouch=!!(f&2);b.prone=!!(f&16);b.slide=f&32?.4:0;b.go=f&64?b.go||{k:'vault',T:9,t:0}:null;b.loud=q[8]}else b.loud=Math.max(b.loud,0)});
     for(const[id,x,z,yaw,vx,vz]of s.p){const p=this.props[id];p.tx=x;p.tz=z;p.vx=vx;p.vz=vz;p.yaw=yaw;if(first||s.names&&Math.hypot(p.x-x,p.z-z)>1){p.x=p.px=x;p.z=p.pz=z}}
     for(const[id,x,z]of s.m||[]){const m=this.movers[id];m.sx=x;m.sz=z}
     for(let i=0;i<this.lids.length;i++){const l=this.lids[i];l.to=+s.l[i];if(first)l.v=l.to}
-    s.d.forEach(([v,to],i)=>{const d=this.doors[i];d.tv=v;d.to=to;if(first)d.v=v});s.c.forEach((v,i)=>{this.chains[i].swing=v});
+    s.d.forEach(([v,to],i)=>{const d=this.doors[i];d.tv=v;d.to=to;if(first)d.v=v});s.c.forEach((v,i)=>{this.chains[i].swing=v});(s.g||[]).forEach(([v,to],i)=>{const g=this.gates[i];g.tv=v;g.to=to;if(first)g.v=v});
     // go back to where the host says I was, then replay the keys it hasn't seen yet
     const me=this.bodies[this.my],q=s.b[this.my];if(!me)return;while(this.pend.length&&this.pend[0].q<=s.ack)this.pend.shift();
     const x0=me.x,z0=me.z,t=q[10],jump=first||s.names||this.was!==me.spot||s.ph==='end'||this.team!==me.team;
@@ -43,6 +43,7 @@ this.ev.push(e)}}
       for(const b of this.bodies){if(b.id===this.my)continue;const p=A.b[b.id],q=B.b[b.id];const jump=p[0]<-5||q[0]<-5||Math.hypot(p[0]-q[0],p[1]-q[1])>1.5;const v=jump?1:u;if(q[0]>-5){b.x=p[0]+(q[0]-p[0])*v;b.z=p[1]+(q[1]-p[1])*v;if(jump||b.hidden){b.px=b.x;b.pz=b.z}b.hidden=false}else b.hidden=true;b.yaw=angle(p[2],q[2],Math.min(1,v));b.sp=q[3];b.y=(p[9]||0)+((q[9]||0)-(p[9]||0))*Math.min(1,v)}}
     for(const p of this.props)if(p.tx!=null){const k=1-Math.exp(-dt*22);p.x+=(p.tx-p.x)*k;p.z+=(p.tz-p.z)*k}
     for(const l of this.lids)if(l.v!==l.to)l.v=l.to>l.v?Math.min(1,l.v+dt*3.4):Math.max(0,l.v-dt*4.5);
+    for(const g of this.gates)if(g.tv!=null)g.v+=(g.tv-g.v)*(1-Math.exp(-dt*24));
     for(const d of this.doors)if(d.tv!=null)d.v+=(d.tv-d.v)*(1-Math.exp(-dt*30));
   }
 }

@@ -11,7 +11,9 @@ import{controls}from'./game/keys.js';
 let FILES={},WORLD={};
 const OPENING=['hide.webp','hunt.webp','worn.webp','plant.webp','plant-depth.webp','street.webp','street-depth.webp','trailer.mp4'];
 async function manifest(){const r=await fetch('version.json',{cache:'no-cache'});if(!r.ok)throw Error('version.json '+r.status);const m=(await r.json()).files,size=p=>m[p]?.size||1;
-  FILES=Object.fromEntries(OPENING.map(f=>['media/'+f,size('media/'+f)]));WORLD=Object.fromEntries(Object.keys(m).filter(p=>/^media\/(world\/|(voice|sfx)\/.*\.mp3$)/.test(p)).map(p=>[p,size(p)]))}
+  FILES=Object.fromEntries(OPENING.map(f=>['media/'+f,size('media/'+f)]));WORLD=Object.fromEntries(Object.keys(m).filter(p=>/^media\/(world\/|(voice|sfx)\/.*\.mp3$)/.test(p)&&!/light(-dir|-open)?\.webp$/.test(p)).map(p=>[p,size(p)]))}
+// each map's light comes in when that map is first played
+const lightFile=async n=>{const r=await fetch('media/world/'+n);if(!r.ok)throw Error(n+' '+r.status);return r.blob()};
 const TIPS=['You are never as alone as you think.','Listen carefully. Footsteps travel.','A closed door doesn’t mean an empty room.','The environment is your greatest advantage.','When the siren sounds, the hunt begins.','Every hiding place has a weakness.','The last survivor wins.','Stay quiet. Stay hidden.'];
 
 const $=i=>document.getElementById(i),root=document.documentElement;
@@ -75,10 +77,10 @@ async function enter(p=player,to=null){
   try{
     const b=await fetchWorld();say('Preparing operation...');
     const[{makeWorld},{startGame}]=await Promise.all([import('./game/render.js'),import('./game/play.js')]);ready3=.3;
-    if(!world){world=await makeWorld($('world'),b);ready3=.7;world.compile()}
+    if(!world){world=await makeWorld($('world'),b,lightFile);ready3=.6}
     const voices=Object.fromEntries(Object.entries(b).filter(([k])=>k.endsWith('.mp3')).map(([k,v])=>[k.slice(0,-4),v]));
     let net=null;if(line){say('Synchronizing players...');try{net=await line.connect()}catch(e){line.failed?.(e.message);onLeave(e.message);return}}
-    play3=await startGame({world,voices,sound,name:player.name,onLeave,net,address:line?.address,map:chosenMap()});play3.tick(0);ready3=1;
+    play3=await startGame({world,voices,sound,name:player.name,onLeave,net,address:line?.address,map:chosenMap()});play3.tick(0);await world.bring(play3.game.map);ready3=1;
   }catch(e){console.warn(e);say('Connection lost');$('retry').hidden=false}
 }
 function onLeave(why){play3=null;going=false;line?.done?.();line=null;sound.inside(false);set('home');shown=1;if(why)lan.open(why)}

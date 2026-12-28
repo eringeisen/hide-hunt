@@ -13,11 +13,14 @@
 #define NY (SY*4)
 #define NZ (SZ*4)
 #define G .25f
-typedef struct{float a[3],b[3];int m;}B;static B bx[6000];static int nb,nl;static float L[64][5];
+#ifndef RR
+#define RR 90
+#endif
+typedef struct{float a[3],b[3];int m;}B;static B bx[9000];static int nb,nl;static float L[400][5];
 #define CX SX
 #define CZ SZ
 static int*cell[CX+2][CZ+2],cn[CX+2][CZ+2];
-static float alb[14]={.30f,.28f,.22f,.12f,.2f,.33f,.17f,.07f,.17f,.2f,.10f,.16f,.27f,.28f};
+static float alb[20]={.30f,.28f,.22f,.12f,.2f,.33f,.17f,.07f,.17f,.2f,.10f,.16f,.27f,.28f,.42f,.24f,.27f,.38f,.22f,.12f};
 static inline float rf(unsigned*s){*s^=*s<<13;*s^=*s>>17;*s^=*s<<5;return(*s>>8)*(1.f/16777216);}
 static inline int hit1(const B*b,const float*o,const float*iv,float*tm,int*ax){float t0=1e-3f,t1=*tm;int A=0;for(int k=0;k<3;k++){float u=(b->a[k]-o[k])*iv[k],v=(b->b[k]-o[k])*iv[k];if(u>v){float q=u;u=v;v=q;}if(u>t0){t0=u;A=k;}if(v<t1)t1=v;if(t0>t1)return 0;}*tm=t0;*ax=A;return 1;}
 static int trace(const float*o,const float*d,float tmax,int any,float*th,int*axis){
@@ -29,10 +32,12 @@ static int trace(const float*o,const float*d,float tmax,int any,float*th,int*axi
  *th=T;return best;}
 static float out[NZ][NY][NX][8];
 #ifdef SKY
-static float SD[3]={-.62f,.38f,-.52f};
+#ifndef SUNK
 #define SUNK 2.6f
 #define SKYK 1.5f
-static void sky(const float*d,float k,float*e,float*dir){float s=(d[0]*SD[0]+d[1]*SD[1]+d[2]*SD[2])/.895f;float v=d[1]>0?SKYK*(.45f+.55f*d[1])+(s>0?1.5f*powf(s,6):0):.12f;e[0]+=v*k;}
+#endif
+static float SD[3]={-.62f,.38f,-.52f};
+static void sky(const float*d,float k,float*e,float*dir){float s=(d[0]*SD[0]+d[1]*SD[1]+d[2]*SD[2])/.895f;float v=d[1]>0?SKYK*(.45f+.55f*d[1])+(s>0?SUNK*.58f*powf(s,6):0):SKYK*.08f;e[0]+=v*k;}
 #endif
 static void direct(const float*p,const float*n,unsigned*s,float*rgb,float*dir){ // rgb = white, red, room
  
@@ -40,7 +45,7 @@ static void direct(const float*p,const float*n,unsigned*s,float*rgb,float*dir){ 
  {float d[3];float m=0,r2;for(int k=0;k<3;k++){d[k]=SD[k]+(rf(s)-.5f)*.16f;m+=d[k]*d[k];}m=1/sqrtf(m);for(int k=0;k<3;k++)d[k]*=m;float c=n?d[0]*n[0]+d[1]*n[1]+d[2]*n[2]:1;if(c>0&&trace(p,d,70,1,&r2,&(int){0})<1){rgb[0]+=SUNK*c;if(dir)for(int k=0;k<3;k++)dir[k]+=SUNK*d[k];}}
 #endif
  for(int i=0;i<nl;i++){float q[3]={L[i][0]+(rf(s)-.5f)*.7f,L[i][1]-.12f,L[i][2]+(rf(s)-.5f)*.7f};int g=(int)L[i][4];
-  float d[3]={q[0]-p[0],q[1]-p[1],q[2]-p[2]};float r2=d[0]*d[0]+d[1]*d[1]+d[2]*d[2];if(r2>(g==2?90:520))continue;float r=sqrtf(r2);for(int k=0;k<3;k++)d[k]/=r;
+  float d[3]={q[0]-p[0],q[1]-p[1],q[2]-p[2]};float r2=d[0]*d[0]+d[1]*d[1]+d[2]*d[2];if(r2>(g==2?RR:520))continue;float r=sqrtf(r2);for(int k=0;k<3;k++)d[k]/=r;
   float c=n?d[0]*n[0]+d[1]*n[1]+d[2]*n[2]:1;if(c<=0)continue;float cone=1;if(g==0){float a=d[1];cone=a>.35f?fminf((a-.35f)/.4f,1):.0f;cone=.04f+cone;}
   if(trace(p,d,r-.05f,1,&r2,&(int){0})>=1){}else{float I=L[i][3]*(g==0?34:g==1?16:9)*cone*c/(r*r+.25f);rgb[g]+=I;if(dir&&g!=1)for(int k=0;k<3;k++)dir[k]+=I*d[k];}}}
 static int any(const float*o,const float*d,float t){float a;int b;return trace(o,d,t,1,&a,&b)>0;}

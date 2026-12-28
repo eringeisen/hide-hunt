@@ -65,6 +65,47 @@ B['pushcrate']=[mix(S('r:doorOpen_2',1,rate=r,a=a,b=a+.42,lo=70,hi=2600,out=.16)
 B['pushbarrel']=[mix(S('f:gate-3',1,rate=r,a=a,b=a+.42,lo=120,hi=2400,out=.18),S('r:doorOpen_2',.4,rate=.9,a=.8,b=1.2,hi=2600,out=.15)) for a,r in((.5,.95),(1.1,.88),(1.7,1.02),(2.2,.92))]
 B['pushcart']=[mix(S('r:metalPot3',.55,rate=1.1,a=a,b=a+.4,lo=300,hi=5200,out=.16),S('r:doorOpen_2',.6,rate=1.2,a=.8,b=1.3,lo=90,hi=1800,out=.18)) for a in(.05,.2,.35,.45)]
 B['click']=[mix(S('o:lever-%d'%i,1,hi=6000)) for i in(1,2)]
+# ---------- what each map does ----------
+def loop(names,length,step,gain=1,rate=1,seed=1,**k):
+    r=np.random.default_rng(seed);l=[];t=0;i=0
+    while t<length:
+        x,_=S(names[i%len(names)],gain*r.uniform(.8,1),0,rate=rate*r.uniform(.96,1.04),**k);l.append((x,t));t+=step*r.uniform(.92,1.08);i+=1
+    return l
+def shape(x,a,b):
+    n=len(x);t=np.arange(n)/SR;return x*np.minimum(1,t/a)*np.minimum(1,(n/SR-t)/b)
+rs=np.random.default_rng(5);noise=lambda sec,lo,hi:sosfilt(butter(2,[lo,hi],'bp',fs=SR,output='sos'),rs.standard_normal(int(sec*SR)))
+B['steam']=[shape(mix(*loop(['o:hiss-1','o:hiss-2','o:hiss-3','o:hiss-4'],5.2,.42,1,r,seed=q,a=.05,out=.4),(noise(6,500,6500)*.5,0)),.12,1.6) for q,r in((1,.8),(2,.7))]
+B['thunder']=[mix(S('o:thunder-1',1,rate=r,hi=h,out=.8)) for r,h in((.8,3000),(.62,1600))]
+B['bell']=[shape(mix(*loop(['o:bell-1','o:bell-3'],6.2,.082,1,1.35,lo=500,b=.6,out=.3)),.01,.5)]
+B['alarm']=[shape(mix(*[S('o:alarm-1',1,k*1.05,rate=.72,hi=3200) for k in range(6)]),.02,.8)]
+def rumble(sec):
+    t=np.arange(int(sec*SR))/SR;x=noise(sec,40,210)*2+noise(sec,300,1400)*.18*(1+.5*np.sin(t*7));e=np.exp(-((t-sec*.5)/(sec*.27))**2);y=x*e*.5
+    for k in np.arange(1,sec-1,.62):
+        for d in(0,.17):c,_=S('i:impactPlate_heavy_00%d'%(int(k*7)%5),.5*np.exp(-((k-sec*.5)/(sec*.25))**2),rate=.5,hi=900,out=.3);i=int((k+d)*SR);y[i:i+len(c)]+=c[:len(y)-i]
+    return shape(y,.8,2)
+B['train']=[rumble(13)]
+B['gate']=[mix(*loop(['f:gate-2','f:gate-3'],.75,.2,.7,1.1,seed=3,a=.4,b=.85,out=.2),S('i:impactPlate_heavy_001',1,.85,rate=.7,out=.3),S('o:clang-2',.35,.86,rate=.7,hi=1800,dec=4,out=.4)),mix(*loop(['f:gate-3','f:gate-2'],.7,.18,.7,1.02,seed=4,a=.5,b=.95,out=.2),S('i:impactPlate_heavy_003',1,.8,rate=.66,out=.3))]
+B['shut1']=[shape(mix(*loop(['f:gate-2','f:gate-3'],1,.24,.5,.7,seed=6+q,a=.4,b=.9,hi=2200,out=.2),(noise(1.35,70,320)*1.2,0)),.12,.3) for q in(0,1)]
+# a tired fairground organ, playing a waltz written for this game
+def organ():
+    beat=60/166;W=np.zeros(int(26*SR));f=lambda n:440*2**((n-69)/12)
+    def note(n,at,d,g,kind):
+        m=int((d+.06)*SR);t=np.arange(m)/SR;w=1+.006*np.sin(2*np.pi*.55*(at+t))+.0025*np.sin(2*np.pi*5.7*(at+t));ph=2*np.pi*np.cumsum(f(n)*w)/SR;x=0
+        for h,a in(((1,1),(2,.55),(3,.18),(4,.22),(6,.07)) if kind else((1,1),(2,.25),(3,.08))):x=x+a*np.sin(ph*h*(1+.0012*h))+a*.6*np.sin(ph*h*1.006)
+        x=x+.05*rs.standard_normal(m)*(np.exp(-t*60));e=np.minimum(1,t/.012)*np.minimum(1,(d+.06-t)/.05);i=int(at*SR);q=W[i:i+m];q+=(x*e*g)[:len(q)]
+    ch={'Am':(45,57,60,64),'E':(40,56,59,64),'Dm':(50,57,62,65),'F':(41,57,60,65),'G':(43,55,59,62),'C':(48,55,60,64),'B':(47,57,62,65)}
+    pr=['Am','Am','E','E','E','E','Am','Am','Dm','Dm','Am','Am','B','E','Am','E','F','F','C','C','Dm','E','Am','Am']
+    me=[[76,-1,72],[69,71,72],[74,-1,71],[68,-1,64],[71,72,74],[76,77,74],[72,-1,69],[69,-1,-1],[77,-1,74],[81,80,81],[76,-1,72],[69,72,76],[74,77,81],[80,76,74],[72,71,69],[71,-1,-1],[77,76,77],[81,-1,77],[79,78,79],[84,-1,79],[77,76,74],[76,74,71],[69,72,76],[81,-1,-1]]
+    for b,c in enumerate(pr):
+        t=b*3*beat;q=ch[c];note(q[0],t,beat*.8,.30,0);[note(n,t+k*beat,beat*.42,.10,0) for k in(1,2) for n in q[1:]]
+        k=0
+        while k<3:
+            n=me[b][k];d=1
+            while k+d<3 and me[b][k+d]==-1:d+=1
+            if n>0:note(n,t+k*beat+rs.uniform(-.012,.012),d*beat*.9,.26,1);note(n+12,t+k*beat,d*beat*.8,.05,1)
+            k+=d
+    return shape(sosfilt(butter(2,[160,5200],'bp',fs=SR,output='sos'),np.tanh(W*1.1)),.5,2.2)
+B['fair']=[organ()]
 y=[np.zeros(4410)];pos=.1;M={}
 for k,l in B.items():
     M[k]=[]

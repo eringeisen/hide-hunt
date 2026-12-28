@@ -14,7 +14,7 @@ export async function makeSounds(ctx,out,hall,files){
   room.buffer=ir;const wetOut=ctx.createGain();wetOut.gain.value=.8;
   const bus=ctx.createGain();bus.gain.value=1.5;bus.connect(out);room.connect(wetOut).connect(bus);
   // noises in the rules that share a recording: [recording, loudness, speed]
-  const SAME={knock:['clang',.6,1.25],crash:['clang',1.2,.9],roll:['can',.14,1.3],slam:['clang',1,.8]},QUIET=new Set(['groan']);
+  const SAME={knock:['clang',.6,1.25],crash:['clang',1.2,.9],roll:['can',.14,1.3],slam:['clang',1,.8],shutter:['shut1',.7,1]},QUIET=new Set(['groan']);
   const LV={step:.62,can:.6,bottle:.5,box:.55,chair:.5,chain:.4,creak:.4,soft:.5,pushcrate:.5,pushbarrel:.45,pushcart:.42};
   const last={},pick=k=>{const l=B[k];let i=Math.floor(Math.random()*l.length);if(i===last[k]&&l.length>1)i=(i+1+Math.floor(Math.random()*(l.length-1)))%l.length;last[k]=i;return l[i]};   // never the same one twice running
   function flat(name,vol=1,rate=1,when=0){const[k,q,w]=SAME[name]||[name,1,1];if(!B[k])return;const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=pick(k);s.playbackRate.value=rate*w;g.gain.value=vol*q;s.connect(g).connect(bus);g.connect(room);s.start(ctx.currentTime+when)}
@@ -26,7 +26,10 @@ export async function makeSounds(ctx,out,hall,files){
     const s=ctx.createBufferSource(),g=ctx.createGain(),lp=ctx.createBiquadFilter();s.buffer=pick(k);s.playbackRate.value=w*(land?.82:run?.97:1)*rnd(.95,1.05);lp.type='lowpass';lp.Q.value=.3;
     if(own){g.gain.value=vol*.62*(step?rnd(.85,1.1):1);lp.frequency.value=step?(soft?1700:run?9000:6000):12000;s.connect(lp).connect(g).connect(bus);const x=ctx.createGain();x.gain.value=step?.22:.4;g.connect(x).connect(room)}
     else{const d=far.d;if(d>40)return;const fall=1/(1+Math.pow(d/(3.2+5*strength),2));if(fall*vol<.004)return;g.gain.value=vol*(step?rnd(.85,1.1):1);lp.frequency.value=Math.min(soft?2200:12000,Math.max(260,11000*Math.exp(-(d-far.near)*.16)*Math.exp(-far.near*.03)));
-      const p=ctx.createPanner();p.panningModel='HRTF';p.distanceModel='linear';p.rolloffFactor=0;p.positionX.value=ev.x;p.positionY.value=ev.y;p.positionZ.value=ev.z;const f=ctx.createGain();f.gain.value=fall;s.connect(lp).connect(g).connect(f).connect(p).connect(bus);const x=ctx.createGain();x.gain.value=Math.sqrt(fall)*.5;g.connect(x).connect(room)}
+      const p=ctx.createPanner();p.panningModel='HRTF';p.distanceModel='linear';p.rolloffFactor=0;p.positionX.value=ev.x;p.positionY.value=ev.y;p.positionZ.value=ev.z;
+      if(far.echo){                                                  // tunnels: it comes back off the tiles from somewhere else, nearly as loud
+        const a=rnd(0,6.28),l=ctx.listener,X=l.positionX?.value??ev.x,Z=l.positionZ?.value??ev.z;if(far.near>3){p.positionX.value=X+(ev.x-X)*.35+Math.cos(a)*far.near*.8;p.positionZ.value=Z+(ev.z-Z)*.35+Math.sin(a)*far.near*.8}
+        for(const[t,q]of[[.13,.6],[.31,.4],[.55,.22]]){const e=ctx.createDelay(1),h=ctx.createGain(),o=ctx.createPanner(),b=a+rnd(1.4,4.8);e.delayTime.value=t*rnd(.85,1.15);h.gain.value=fall*q;o.panningModel='HRTF';o.rolloffFactor=0;o.positionX.value=X+Math.cos(b)*8;o.positionY.value=ev.y;o.positionZ.value=Z+Math.sin(b)*8;g.connect(e).connect(h).connect(o).connect(bus)}}const f=ctx.createGain();f.gain.value=fall;s.connect(lp).connect(g).connect(f).connect(p).connect(bus);const x=ctx.createGain();x.gain.value=Math.sqrt(fall)*.5;g.connect(x).connect(room)}
     s.start();
   }
   function ears(x,y,z,yaw){const l=ctx.listener,fx=Math.sin(yaw),fz=Math.cos(yaw);if(l.positionX){l.positionX.value=x;l.positionY.value=y;l.positionZ.value=z;l.forwardX.value=fx;l.forwardY.value=0;l.forwardZ.value=fz;l.upX.value=0;l.upY.value=1;l.upZ.value=0}else{l.setPosition(x,y,z);l.setOrientation(fx,0,fz,0,1,0)}}

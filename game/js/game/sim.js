@@ -2,7 +2,7 @@
 // Eight bodies are always in play. A person or the computer drives each one through the same inputs.
 import{MAPS,NAMES}from'./maps.js';
 // The map in use. A server can run games on different maps, so every way into the rules first calls here()
-let boxes,DOORS,SPOTS,PROPS,CHAINS,MOVERS,LADDERS,surfaceAt,placeAt,fogAt,START,SIZE,solidAt,blockAt,DB,W,H,NN,level,links,G,FROM,cur='';
+let boxes,DOORS,SPOTS,PROPS,CHAINS,MOVERS,LADDERS,surfaceAt,placeAt,fogAt,START,SIZE,solidAt,blockAt,DB,W,H,NN,level,links,G,FROM,MAP,HM,cur='';
 const SITES={};
 export const RULES={seats:8,hide:30,hunt:270,end:10,lastCall:60,walk:2.5,run:4.7,hunterRun:4.85,crouch:1.25,quiet:1.5,jump:4.25,fall:12,crawl:.85,slide:.72,dodge:8,reach:1.7,touch:.95,search:.9,hold:.28,grace:4,risk:[40,68,95]};
 const STEP=.32,R=.27,   // STEP: the highest step you can walk up without jumping
@@ -10,9 +10,10 @@ const STEP=.32,R=.27,   // STEP: the highest step you can walk up without jumpin
 const hyp=Math.hypot,clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 
 // ---------- the building: who can stand where, what blocks sight and sound ----------
-const LV=3,bucket=()=>Array.from({length:SIZE.x+2},()=>Array.from({length:SIZE.z+2},()=>[]));
+const LV=4,bucket=()=>Array.from({length:SIZE.x+2},()=>Array.from({length:SIZE.z+2},()=>[]));
 const cellOf=(g,x,z)=>g[clamp(Math.floor(x),-1,SIZE.x)+1][clamp(Math.floor(z),-1,SIZE.z)+1];
 const doorBox=d=>d.axis==='x'?{a:[d.x-.1,d.y,d.z-.55],b:[d.x+.1,d.y+2.15,d.z+.55]}:{a:[d.x-.55,d.y,d.z-.1],b:[d.x+.55,d.y+2.15,d.z+.1]};
+const gateBox=g=>{const b=g.y+g.h*(1-g.v),t=g.y+g.h+.01;return g.axis==='x'?{a:[g.x-.07,b,g.z-g.w/2],b:[g.x+.07,t,g.z+g.w/2]}:{a:[g.x-g.w/2,b,g.z-.07],b:[g.x+g.w/2,t,g.z+.07]}};
 const moverBox=m=>({a:[m.x-m.hx,m.y,m.z-m.hz],b:[m.x+m.hx,m.y+m.h,m.z+m.hz],m:1});
 const apart=(p,q)=>hyp(p.x-q.x,p.z-q.z,((p.y||0)-(q.y||0))*2.5);       // being on another floor counts as far away
 function boxT(b,ox,oy,oz,dx,dy,dz){let t0=0,t1=1;
@@ -22,6 +23,7 @@ function ray(ax,ay,az,bx,by,bz,doorState,count){
   const dx=bx-ax,dy=by-ay,dz=bz-az,n=Math.max(1,Math.ceil(hyp(dx,dz)*1.6)),seen=new Set();let best=9;
   for(let i=0;i<=n;i++){const x=ax+dx*i/n,z=az+dz*i/n;for(const b of cellOf(blockAt,x,z)){if(seen.has(b))continue;seen.add(b);const t=boxT(b,ax,ay,az,dx,dy,dz);if(t<9){if(count){b.m===5||b.m===4?count.walls++:count.goods++}if(t<best)best=t}}if(best<i/n&&!count)return best}
   for(let i=0;i<DB.length;i++)if(doorState[i].v<.5){const t=boxT(DB[i],ax,ay,az,dx,dy,dz);if(t<9){if(count)count.doors++;if(t<best)best=t}}
+  if(doorState.gates)for(const g of doorState.gates)if(g.v>.02){const t=boxT(gateBox(g),ax,ay,az,dx,dy,dz);if(t<9){if(count)count.doors++;if(t<best)best=t}}
   const M=doorState.movers;if(M)for(const m of M){const t=boxT(moverBox(m),ax,ay,az,dx,dy,dz);if(t<9){if(count)count.goods++;if(t<best)best=t}}
   return best;
 }
@@ -31,14 +33,14 @@ const floorAt=(x,z,y)=>{let g=0;for(const b of cellOf(solidAt,x,z))if(b.walk&&b.
 // can feet really get from here to there, one step at a time?
 const stepTo=(x,z,y,X,Z,Y)=>{if(Math.abs(Y-y)<.02)return true;for(let k=1;k<=6;k++){const f=floorAt(x+(X-x)*k/6,z+(Z-z)*k/6,y);if(f<y-STEP-.01)return false;y=f}return Math.abs(y-Y)<.05};
 function useMap(id){
-  if(cur===id)return;if(!SITES[id]){const M=MAPS[id];({boxes,surfaceAt,placeAt,START,SIZE}=M);DOORS=M.doors;SPOTS=M.spots;PROPS=M.props;CHAINS=M.chains;MOVERS=M.movers;LADDERS=M.ladders;fogAt=M.fogAt||(()=>0);
+  if(cur===id)return;MAP=MAPS[id];HM=MAP.low?1.2:1.75;if(!SITES[id]){const M=MAP;({boxes,surfaceAt,placeAt,START,SIZE}=M);DOORS=M.doors;SPOTS=M.spots;PROPS=M.props;CHAINS=M.chains;MOVERS=M.movers;LADDERS=M.ladders;fogAt=M.fogAt||(()=>0);
     solidAt=bucket();blockAt=bucket();
     for(const b of boxes)for(const[flag,g]of[['solid',solidAt],['block',blockAt]])if(b[flag])
       for(let x=Math.floor(b.a[0]-(g===solidAt?R:0));x<=Math.floor(b.b[0]+(g===solidAt?R:0));x++)for(let z=Math.floor(b.a[2]-(g===solidAt?R:0));z<=Math.floor(b.b[2]+(g===solidAt?R:0));z++)
         if(x>=-1&&x<=SIZE.x&&z>=-1&&z<=SIZE.z)g[x+1][z+1].push(b);
     DB=DOORS.map(doorBox);W=SIZE.x*2;H=SIZE.z*2;NN=W*H*LV;level=new Float32Array(NN).fill(-1);links=[];G=new Float32Array(NN);FROM=new Int32Array(NN);
     for(let j=0;j<H;j++)for(let i=0;i<W;i++){const x=i/2+.25,z=j/2+.25,t=new Set([0]);for(const b of cellOf(solidAt,x,z))if(b.walk&&x>=b.a[0]&&x<=b.b[0]&&z>=b.a[2]&&z<=b.b[2])t.add(b.b[1]);
-      let k=0;for(const y of[...t].sort((p,q)=>p-q))if(k<LV&&floorAt(x,z,y)<=y+.001&&free(x,z,1.75,y))level[(j*W+i)*LV+k++]=y}
+      let k=0;for(const y of[...t].sort((p,q)=>p-q))if(k<LV&&floorAt(x,z,y)<=y+.001&&free(x,z,HM,y))level[(j*W+i)*LV+k++]=y}
     for(let n=0;n<NN;n++){const l=links[n]=[];if(level[n]<0)continue;const c=(n/LV)|0,i=c%W,j=(c/W)|0,y=level[n],ok=(I,J)=>{if(I<0||J<0||I>=W||J>=H)return -1;for(let k=0;k<LV;k++){const q=(J*W+I)*LV+k;if(level[q]>=0&&Math.abs(level[q]-y)<=.45&&stepTo(i/2+.25,j/2+.25,y,I/2+.25,J/2+.25,level[q]))return q}return -1};
       for(let q=-1;q<=1;q++)for(let p=-1;p<=1;p++){if(!p&&!q)continue;const k=ok(i+p,j+q);if(k<0||p&&q&&(ok(i+p,j)<0||ok(i,j+q)<0))continue;l.push(k,p&&q?1.414:1)}}
     SITES[id]=[boxes,DOORS,SPOTS,PROPS,CHAINS,MOVERS,LADDERS,surfaceAt,placeAt,fogAt,START,SIZE,solidAt,blockAt,DB,W,H,NN,level,links,G,FROM]}
@@ -53,13 +55,16 @@ export function path(ax,az,bx,bz,avoid,ay=0,by=0,extra){
   const push=v=>{let i=heap.push(v)-1;while(i){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
   const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=heap.length)break;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=heap[i][0])break;[heap[c],heap[i]]=[heap[i],heap[c]];i=c}}return t};
   while(heap.length){const[f,c]=pop();if(c===e)break;if(f>g[c]+hyp(X(c)-ex,Z(c)-ez)*2+.01)continue;const l=links[c];
-    for(let q=0;q<l.length;q+=2){const k=l[q];let w=l[q+1];if(avoid)for(const a of avoid){const d=hyp(X(k)-a.x,Z(k)-a.z,(level[k]-(a.y||0))*2);if(d<7)w+=(7-d)*1.6}if(extra)w+=extra.get(k)||0;
+    for(let q=0;q<l.length;q+=2){const k=l[q];let w=l[q+1];if(avoid)for(const a of avoid){const d=hyp(X(k)-a.x,Z(k)-a.z,(level[k]-(a.y||0))*2);if(d<7)w+=(7-d)*1.6}if(extra)w+=extra.get(k)||0;if(HM<1.5&&!free(X(k),Z(k),1.75,level[k]))w+=1.2;
       const n=g[c]+w;if(n<g[k]-1e-4){g[k]=n;from[k]=c;push([n+hyp(X(k)-ex,Z(k)-ez)*2,k])}}}
-  if(from[e]<0)return null;const out=[];for(let c=e;c!==s&&c>=0;c=from[c])out.push([X(c),Z(c),level[c]]);out.reverse();
+  if(from[e]<0||g[e]>390&&g[e]<1e8)return null;const out=[];for(let c=e;c!==s&&c>=0;c=from[c])out.push([X(c),Z(c),level[c]]);out.reverse();
   // keep only the corners
-  const clear=(a,b)=>{const n=Math.ceil(hyp(b[0]-a[0],b[1]-a[1])*5);let y=a[2];for(let i=1;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,z=a[1]+(b[1]-a[1])*i/n,f=floorAt(x,z,y);if(Math.abs(f-y)>.42||!free(x,z,1.75,f))return false;y=f;if(extra?.size&&extra.has(near(x,z,y)))return false}return Math.abs(y-b[2])<.45};
+  const clear=(a,b)=>{const n=Math.ceil(hyp(b[0]-a[0],b[1]-a[1])*5);let y=a[2];for(let i=1;i<=n;i++){const x=a[0]+(b[0]-a[0])*i/n,z=a[1]+(b[1]-a[1])*i/n,f=floorAt(x,z,y);if(Math.abs(f-y)>.42||!free(x,z,HM,f))return false;y=f;if(extra?.size&&extra.has(near(x,z,y)))return false}return Math.abs(y-b[2])<.45};
   if(avoid)return out;const r=[];let a=[ax,az,ay],i=0;while(i<out.length){let k=Math.min(out.length-1,i+14);while(k>i&&!clear(a,out[k]))k--;r.push(out[k]);a=out[k];i=k+1}return r;
 }
+
+/** For checking maps: every square somebody could stand on, and whether feet can get there from here. */
+export const flood=(x,z,y=0)=>{const on=new Set([near(x,z,y)]),q=[...on];while(q.length){const l=links[q.pop()];for(let i=0;i<l.length;i+=2)if(!on.has(l[i])){on.add(l[i]);q.push(l[i])}}const o=[];for(let n=0;n<NN;n++)if(level[n]>=0){const c=(n/LV)|0;o.push([c%W/2+.25,((c/W)|0)/2+.25,level[n],on.has(n)])}return o};
 
 const BIG=1e3;
 export class Game{
@@ -72,10 +77,18 @@ export class Game{
   }
   here(){useMap(this.map)}
   /** Furnish the building: a new map means new doors, lids and heavy things. */
-  setMap(id){this.map=id;this.here();this.doors=DOORS.map(d=>({...d,v:0,to:0,rate:2.6,at:-99}));this.movers=this.doors.movers=MOVERS.map(m=>({...m}));this.lids=SPOTS.map(()=>({v:0,to:0,been:false}));this.loose()}
+  setMap(id){this.map=id;this.here();this.doors=DOORS.map(d=>({...d,v:0,to:0,rate:2.6,at:-99}));this.movers=this.doors.movers=MOVERS.map(m=>({...m}));this.gates=this.doors.gates=MAP.gates.map(g=>({...g,v:0,to:0,rate:1,at:0}));this.lids=SPOTS.map(()=>({v:0,to:0,been:false}));this.loose()}
   loose(){this.props=PROPS.map(p=>({...p,vx:0,vz:0,spin:0,roll:0,tip:0,next:0}));this.chains=CHAINS.map(c=>({...c,swing:0,next:0,hits:0}))}
   /** How thick the fog is right now, 0 to 1. */
   get fog(){this.here();return fogAt(this.time)}
+  /** How far the floor leans right now, in radians. Only a ship does this. */
+  get tilt(){this.here();return MAP.tiltAt?MAP.tiltAt(this.time):0}
+  /** Steam vents that are blowing right now, each with how hard, 0 to 1. */
+  steam(){this.here();const l=[];for(const v of MAP.vents){const p=((this.time+v.off)%v.period+v.period)%v.period;if(p<v.burst)l.push({v,k:Math.min(1,p/.5,(v.burst-p)/1.2)})}return l}
+  /** How well sound carries from here: 1 is normal, less means something is drowning it out. */
+  hush(x,z){const k=this.event?.kind;let m=k==='vent'||k==='rumble'?.55:k==='fair'?.42:k==='bell'?.06:1;if(MAP.vents.length)for(const{v,k}of this.steam())if(k>.3&&hyp(v.x-x,v.z-z)<8)m=Math.min(m,.32);return m}
+  /** How well someone at o can be seen, given what the building is doing. */
+  lit(o){const e=this.event,k=e?.kind;if(k==='outage')return .6;if(k==='blackout')return .3;if(k==='fair')return 1.35;if(k==='wing'){const z=MAP.zones[e.arg];if(z&&o.x>z.x0&&o.x<z.x1&&o.z>z.z0&&o.z<z.z1)return .4}return 1}
   emit(t,o={}){this.ev.push({t,...o})}
   drain(){const e=this.ev;this.ev=[];return e}
   get hiders(){return this.bodies.filter(b=>b.team==='hide')}
@@ -85,12 +98,12 @@ export class Game{
   // ---------- rounds ----------
   newRound(){
     const ids=Object.keys(MAPS),next=this.choice!=='random'?this.choice:this.map&&ids.length>1?ids.filter(k=>k!==this.map)[Math.floor(this.rnd()*(ids.length-1))]:ids[Math.floor(this.rnd()*ids.length)];if(next!==this.map)this.setMap(next);else this.here();
-    const wait=this.only&&this.people.length<2;if(!wait)this.round++;this.phase=wait?'wait':'hide';this.left=wait?0:RULES.hide;this.goal=1;this.winner=null;this.event=null;this.nextEvent=35+this.rnd()*20;this.nextCall=0;this.gone.clear();
+    const wait=this.only&&this.people.length<2;if(!wait)this.round++;this.phase=wait?'wait':'hide';this.left=wait?0:RULES.hide;this.goal=1;this.winner=null;this.event=null;this.nextEvent=(MAP.beat?.first??35)+this.rnd()*20;this.nextCall=0;this.gone.clear();
     const B=this.only?this.people:this.bodies,last=B.filter(b=>b.started),pool=B.filter(b=>!b.started),h=wait?null:(pool.length?pool:B)[Math.floor(this.rnd()*(pool.length?pool.length:B.length))];last.forEach(b=>b.started=pool.length?b.started:false);if(h)h.started=true;
     const at=[...START.hide].sort(()=>this.rnd()-.5);let k=0;
-    for(const b of this.bodies){const s=b===h?START.hunt:[...(at[k++]||at[0]),this.rnd()*6.28];Object.assign(b,{team:b===h?'hunt':this.only&&!b.key?'out':'hide',x:s[0],z:s[1],yaw:s[2],pitch:0,sp:0,y:0,vy:0,spot:null,crouch:false,searching:null,press:null,prone:false,slide:0,dodging:0,dodgeAt:0,go:null,wasC:false,stride:0,loud:0,anchor:null,risk:0,stage:0,safe:0,caughtAt:0,mind:{next:this.rnd()*.4,route:null},caught:0})}
+    for(const b of this.bodies){const q=at[k++]||at[0],s=b===h?START.hunt:[q[0],q[1],this.rnd()*6.28,q[2]];if(b===h)k--;Object.assign(b,{team:b===h?'hunt':this.only&&!b.key?'out':'hide',x:s[0],z:s[1],yaw:s[2],pitch:0,sp:0,y:s[3]||0,floor:s[3]||0,vy:0,spot:null,crouch:false,searching:null,press:null,prone:false,slide:0,dodging:0,dodgeAt:0,go:null,wasC:false,stride:0,loud:0,anchor:null,risk:0,stage:0,safe:0,caughtAt:0,mind:{next:this.rnd()*.4,route:null},caught:0})}
     this.loose();for(const d of this.doors){d.v=d.to=0;d.at=-99}for(const l of this.lids){l.v=l.to=0;l.been=false}
-    for(const m of this.movers){const o=MOVERS[m.id];m.x=o.x;m.z=o.z;m.slid=0}this.seenSpots=new Map();this.emit('round',{n:this.round,wait,map:this.map});
+    for(const g of this.gates){g.v=g.to=0;g.rate=1}for(const m of this.movers){const o=MOVERS[m.id];m.x=o.x;m.z=o.z;m.slid=m.v=0}this.seenSpots=new Map();this.emit('round',{n:this.round,wait,map:this.map});
   }
   startHunt(){this.goal=this.hiders.length>1?1:0;this.phase='hunt';this.left=RULES.hunt;this.emit('hunt')}
   /** list: who won. found: the last hider was caught, so the win belongs to the hunt. */
@@ -129,9 +142,9 @@ export class Game{
     const hunting=this.phase==='hunt'||this.phase==='end';let b=old&&old.round===this.round&&!old.body.key&&this.time-old.at<60?old.body:null;
     if(b)b.team=old.team;else{
       if(old?.round===this.round&&old.team==='hide'&&this.phase==='hunt')return null;b=seats[0];
-      const s=hunting?START.hunt:START.hide.find(q=>!this.people.some(p=>hyp(p.x-q[0],p.z-q[1])<.7))||START.hide[0];
+      const q=START.hide.find(q=>!this.people.some(p=>hyp(p.x-q[0],p.z-q[1])<.7))||START.hide[0],s=hunting?START.hunt:[q[0],q[1],undefined,q[2]];b.y=b.floor=s[3]||0;
       Object.assign(b,{team:hunting?'hunt':'hide',x:s[0],z:s[1],yaw:s[2]??this.rnd()*6.28,pitch:0,caughtAt:0,started:false})}
-    Object.assign(b,{key,name,in:{yaw:b.yaw,pitch:0},sp:0,y:0,vy:0,spot:null,searching:null,press:null,prone:false,slide:0,dodging:0,dodgeAt:0,go:null,wasC:false,anchor:null,risk:0,stage:0});this.gone.delete(key);if(b.team==='hide')b.safe=this.time+RULES.grace;
+    Object.assign(b,{key,name,in:{yaw:b.yaw,pitch:0},sp:0,vy:0,spot:null,searching:null,press:null,prone:false,slide:0,dodging:0,dodgeAt:0,go:null,wasC:false,anchor:null,risk:0,stage:0});this.gone.delete(key);if(b.team==='hide')b.safe=this.time+RULES.grace;
     this.emit('join',{id:b.id,name,team:b.team});return b;
   }
   /** After somebody real leaves and nobody takes over: is there still a round to play? */
@@ -149,9 +162,9 @@ export class Game{
     this.emit('noise',{kind,x,z,r,y:o.y??.1,id:o.id??-1,v:o.v??1});
     const src=o.id!=null?this.bodies[o.id]:null;if(src)src.loud=Math.max(src.loud,r);
     if(this.phase!=='hunt'||src?.team==='hunt')return;
-    const mask=this.event?.kind==='vent'?.55:1;
+    const mask=this.hush(x,z);
     for(const h of this.bodies)if(h.team==='hunt'&&!h.key){const fy=Math.max(0,(o.y??.1)-(o.up??.1)),e=this.reach(x,z,h.x,h.z,fy,h.y).d,range=r*mask*h.skill*.72;
-      if(e<range){const w=1-e/range,m=h.mind;if(!m.heard||w>m.heard.w*.7||this.time-m.heard.t>3){const err=.6+e*.22;m.heard={x:clamp(x+(this.rnd()-.5)*2*err,.6,SIZE.x-.6),z:clamp(z+(this.rnd()-.5)*2*err,.6,SIZE.z-.6),w,y:fy,t:this.time};m.next=Math.min(m.next,.25)}}}
+      if(e<range){const w=1-e/range,m=h.mind;if(!m.heard||w>m.heard.w*.7||this.time-m.heard.t>3){const err=(.6+e*.22)*(MAP.twist==='echo'?2.3:1);m.heard={x:clamp(x+(this.rnd()-.5)*2*err,.6,SIZE.x-.6),z:clamp(z+(this.rnd()-.5)*2*err,.6,SIZE.z-.6),w,y:fy,t:this.time};m.next=Math.min(m.next,.25)}}}
   }
 
   // ---------- what someone can use ----------
@@ -160,11 +173,13 @@ export class Game{
     const look=(x,z,max)=>{const dx=x-b.x,dz=z-b.z,d=hyp(dx,dz);if(d>max)return 99;const c=(dx*fx+dz*fz)/(d||1);return c<.45&&d>.5?99:d*(1+6*(1-c))};
     for(const d of this.doors){if(Math.abs(d.y-b.y)>1)continue;const k=look(d.x,d.z,RULES.reach);if(k<bd){bd=k;best={type:'door',door:d}}}
     for(const s of SPOTS){if(Math.abs(s.y-b.y)>.8||hyp(s.ex-b.x,s.ez-b.z)>1.25)continue;const k=look(s.x,s.z,2.1)+.1;if(k<bd){bd=k;const open=!!(s.lid&&this.lids[s.id].to);best={type:b.team==='hunt'?(open?'shut':'search'):'hide',spot:s,open}}}
+    for(const g of this.gates)if(g.use&&Math.abs(g.y-b.y)<1){const u=g.w/2-.2,x=g.axis==='x'?g.x:clamp(b.x,g.x-u,g.x+u),z=g.axis==='x'?clamp(b.z,g.z-u,g.z+u):g.z,k=look(x,z,1.5)+.35;if(k<bd){bd=k;best={type:'gate',gate:g}}}
     return best;
   }
   use(b,f){
     if(!f)return;
     if(f.type==='door'){const d=f.door,to=d.to?0:1,soft=b.crouch;d.to=to;d.rate=soft?.6:to?3:4.2;d.at=this.time;const base={metal:12,rust:15,wood:9}[d.kind]*(b.sp>3.4?1.35:1);if(b.sp>3.4)d.rate=8;this.noise(soft?'creak':(to?'door':'slam')+{metal:'M',rust:'R',wood:'W'}[d.kind],d.x,d.z,soft?base*.3:to?base:base*1.25,{id:b.id,y:d.y+1.2,up:1.2})}
+    else if(f.type==='gate'){const g=f.gate;g.to=g.to?0:1;g.rate=b.crouch?.4:1.15;g.by=b.id;this.noise('gate',g.x,g.z,b.crouch?8:17,{id:b.id,y:g.y+1.2,up:1.2})}
     else if(f.type==='shut'||f.type==='lid'){const l=this.lids[f.spot.id];if(f.type==='lid'&&this.bodies.some(o=>o.spot===f.spot.id)){this.emit('taken',{id:b.id});return}l.to=l.to?0:1;this.noise(LID(f.spot,l.to),f.spot.x,f.spot.z,LOUD[f.spot.type]*(b.crouch?.35:.8),{id:b.id,y:f.spot.y+.9,up:.9})}
     else if(f.type==='hide'){if(this.bodies.some(o=>o.spot===f.spot.id)){this.emit('taken',{id:b.id});return}b.spot=f.spot.id;const l=this.lids[f.spot.id];if(f.spot.lid){l.v=1;l.to=0}b.x=f.spot.x;b.z=f.spot.z;b.yaw=f.spot.yaw;b.crouch=false;b.sp=0;b.y=f.spot.y;b.vy=0;this.noise(LID(f.spot,0),f.spot.x,f.spot.z,b.wasCrouch?3:LOUD[f.spot.type],{id:b.id,y:f.spot.y+.9,up:.9});this.emit('spot',{id:f.spot.id,by:b.id})}
     else if(f.type==='exit'){const s=f.spot;b.spot=null;if(s.lid)this.lids[s.id].to=1;b.x=s.ex;b.z=s.ez;b.y=s.y;b.vy=0;b.wasCrouch=false;this.noise(LID(s,1),s.x,s.z,LOUD[s.type],{id:b.id,y:s.y+.9,up:.9});this.emit('spot',{id:s.id,by:b.id})}
@@ -181,7 +196,7 @@ export class Game{
     this.things(dt);
     if(this.phase==='hunt')for(const h of this.bodies)if(h.team==='hunt'&&this.time-h.caughtAt>1.5)for(const b of this.bodies){
       if(b.team!=='hide'||b.spot!=null||Math.abs(b.y-h.y)>1.1||b.dodging>.06)continue;const d=hyp(b.x-h.x,b.z-h.z,(b.y-h.y)*.5);
-      if(d<(h.in.tag?RULES.reach+.25:RULES.touch)+(h.key?this.slack:0)&&(d<.8||(Math.sin(h.yaw)*(b.x-h.x)+Math.cos(h.yaw)*(b.z-h.z))/d>.35)&&ray(h.x,h.y+1.1,h.z,b.x,b.y+(b.prone?.25:.8),b.z,this.doors)>=1)this.catchBody(b,h);if(this.phase!=='hunt')return}
+      if(d<(h.in.tag||!h.key&&!free(b.x,b.z,1.2,b.y)?RULES.reach+.25:RULES.touch)+(h.key?this.slack:0)&&(d<.8||(Math.sin(h.yaw)*(b.x-h.x)+Math.cos(h.yaw)*(b.z-h.z))/d>.35)&&ray(h.x,h.y+1.1,h.z,b.x,b.y+(b.prone?.25:.8),b.z,this.doors)>=1)this.catchBody(b,h);if(this.phase!=='hunt')return}
     for(const b of this.bodies)b.in.use=b.in.tag=b.in.jump=b.in.dodge=false;
   }
   move(b,dt){
@@ -218,7 +233,7 @@ export class Game{
   // ---------- over, up and along ----------
   /** The highest solid thing at this point that is in the way of someone standing at height y. */
   topAt(x,z,y){let t=0;const see=(q,c)=>{if(q.b[1]>y+STEP&&q.a[1]<y+1.5&&x>q.a[0]-.02&&x<q.b[0]+.02&&z>q.a[2]-.02&&z<q.b[2]+.02)t=Math.max(t,c?q.b[1]:BIG)};
-    for(const q of cellOf(solidAt,x,z))see(q,q.climb);for(const m of this.movers)if(Math.abs(m.x-x)<1&&Math.abs(m.z-z)<1)see(moverBox(m),true);for(let j=0;j<DB.length;j++)if(this.doors[j].v<.55)see(DB[j],false);return t}
+    for(const q of cellOf(solidAt,x,z))see(q,q.climb);for(const m of this.movers)if(Math.abs(m.x-x)<1&&Math.abs(m.z-z)<1)see(moverBox(m),true);for(let j=0;j<DB.length;j++)if(this.doors[j].v<.55)see(DB[j],false);for(const g of this.gates)if(g.v>.02)see(gateBox(g),false);return t}
   room(x,z,h,y){return free(x,z,h,y)&&!this.movers.some(m=>m.y+m.h>y+STEP&&m.y<y+h&&Math.abs(m.x-x)<m.hx+R&&Math.abs(m.z-z)<m.hz+R)}
   /** What pressing jump would do here: vault it, climb onto it, or take a ladder. null: just jump. */
   hurdle(b){
@@ -257,7 +272,7 @@ export class Game{
       const fix=q=>{if(q.b[1]<=Y+STEP||q.a[1]>=Y+h)return;const px=clamp(x,q.a[0],q.b[0]),pz=clamp(z,q.a[2],q.b[2]);let ex=x-px,ez=z-pz,d=hyp(ex,ez);if(d>=R)return;if(d>1e-5){x=px+ex/d*R;z=pz+ez/d*R}else{const l=x-q.a[0],r=q.b[0]-x,u=z-q.a[2],w=q.b[2]-z,m=Math.min(l,r,u,w);if(m===l)x=q.a[0]-R;else if(m===r)x=q.b[0]+R;else if(m===u)z=q.a[2]-R;else z=q.b[2]+R}};
       if(who)for(const m of M){const q=moverBox(m),px=clamp(x,q.a[0],q.b[0]),pz=clamp(z,q.a[2],q.b[2]),ex=px-x,ez=pz-z;if(hyp(ex,ez)>=R)continue;
         const side=Math.abs(ex)>Math.abs(ez);if(Math.min(Math.abs(ex),Math.abs(ez))>.16)continue;const pen=(R-Math.abs(side?ex:ez))*EASE[m.kind];if(side)this.shove(m,Math.sign(ex)*pen,0,who);else this.shove(m,0,Math.sign(ez)*pen,who)}
-      for(let k=0;k<2;k++){for(const m of M)fix(moverBox(m));for(const q of cellOf(solidAt,x,z))fix(q);for(let j=0;j<DB.length;j++)if(this.doors[j].v<.55)fix(DB[j])}
+      for(let k=0;k<2;k++){for(const m of M)fix(moverBox(m));for(const q of cellOf(solidAt,x,z))fix(q);for(let j=0;j<DB.length;j++)if(this.doors[j].v<.55)fix(DB[j]);for(const g of this.gates)if(g.v>.02)fix(gateBox(g))}
       b.x=clamp(x,R,SIZE.x-R);b.z=clamp(z,R,SIZE.z-R)}
   }
   /** Move something heavy a little way, if there is room for it. */
@@ -265,17 +280,23 @@ export class Game{
     const q={a:[m.x+dx-m.hx,m.y,m.z+dz-m.hz],b:[m.x+dx+m.hx,m.y+m.h,m.z+dz+m.hz]},hit=o=>o.b[1]>m.y+.06&&o.a[1]<m.y+m.h&&o.b[0]>q.a[0]&&o.a[0]<q.b[0]&&o.b[2]>q.a[2]&&o.a[2]<q.b[2];
     if(q.a[0]<0||q.a[2]<0||q.b[0]>SIZE.x||q.b[2]>SIZE.z)return false;
     for(let X=Math.floor(q.a[0]);X<=Math.floor(q.b[0]);X++)for(let Z=Math.floor(q.a[2]);Z<=Math.floor(q.b[2]);Z++)for(const o of cellOf(solidAt,X+.5,Z+.5))if(hit(o))return false;
-    for(let j=0;j<DB.length;j++)if(this.doors[j].v<.9&&hit(DB[j]))return false;
+    for(let j=0;j<DB.length;j++)if(this.doors[j].v<.9&&hit(DB[j]))return false;for(const g of this.gates)if(g.v>.02&&hit(gateBox(g)))return false;
     for(const o of this.movers)if(o!==m&&hit(moverBox(o)))return false;
     for(const o of this.bodies)if(o!==who&&o.team!=='out'&&o.spot==null&&o.y<m.y+m.h+.1&&o.y+1.7>m.y&&o.x+R*.8>q.a[0]&&o.x-R*.8<q.b[0]&&o.z+R*.8>q.a[2]&&o.z-R*.8<q.b[2])return false;
     if(m.y>0)for(const u of[q.a[0]+.02,q.b[0]-.02])for(const v of[q.a[2]+.02,q.b[2]-.02])if(Math.abs(floorAt(u,v,m.y)-m.y)>.05)return false;
-    m.x+=dx;m.z+=dz;m.slid=(m.slid||0)+Math.abs(dx+dz);if(m.slid>SLIDE[m.kind]){m.slid=0;if(!this.replaying)this.noise('push'+m.kind,m.x,m.z,HEAVY[m.kind]*(who.sp<1.6?.5:1),{id:who.id,y:m.y+.3,up:.3})}
+    m.x+=dx;m.z+=dz;m.slid=(m.slid||0)+Math.abs(dx+dz);if(m.slid>SLIDE[m.kind]){m.slid=0;if(!this.replaying)this.noise('push'+m.kind,m.x,m.z,HEAVY[m.kind]*(who?.sp<1.6?.5:1),{id:who?.id,y:m.y+.3,up:.3})}
     return true;
   }
   /** Squares with something heavy in them, so the computer's survivors walk round if they can. */
-  clutter(b){const e=new Map();for(const m of this.movers){const w=b?.mind?.jam===m.id&&this.time<b.mind.jamT?90:7;for(let X=m.x-m.hx-.2;X<=m.x+m.hx+.2;X+=.25)for(let Z=m.z-m.hz-.2;Z<=m.z+m.hz+.2;Z+=.25){const n=(clamp(Math.floor(Z*2),0,H-1)*W+clamp(Math.floor(X*2),0,W-1))*LV;for(let k=0;k<LV;k++)if(level[n+k]>=0&&Math.abs(level[n+k]-m.y)<.3)e.set(n+k,w)}}return e}
+  clutter(b){const e=new Map();for(const m of this.movers){const w=b?.mind?.jam===m.id&&this.time<b.mind.jamT?90:7;for(let X=m.x-m.hx-.2;X<=m.x+m.hx+.2;X+=.25)for(let Z=m.z-m.hz-.2;Z<=m.z+m.hz+.2;Z+=.25){const n=(clamp(Math.floor(Z*2),0,H-1)*W+clamp(Math.floor(X*2),0,W-1))*LV;for(let k=0;k<LV;k++)if(level[n+k]>=0&&Math.abs(level[n+k]-m.y)<.3)e.set(n+k,w)}}
+    for(const g of this.gates)if(g.to||g.v>.4)for(let u=-g.w/2;u<=g.w/2;u+=.25)for(const d of[-.3,0,.3]){const X=g.axis==='x'?g.x+d:g.x+u,Z=g.axis==='x'?g.z+u:g.z+d,n=(clamp(Math.floor(Z*2),0,H-1)*W+clamp(Math.floor(X*2),0,W-1))*LV;for(let k=0;k<LV;k++)if(level[n+k]>=0&&Math.abs(level[n+k]-g.y)<.4)e.set(n+k,g.use?3:400)}
+    return e}
   things(dt){
     for(const d of this.doors){if(d.v!==d.to){const s=Math.sign(d.to-d.v);d.v=clamp(d.v+s*d.rate*dt,0,1)}}   // whatever is opened stays open until someone shuts it
+    for(const g of this.gates)if(g.v!==g.to){const s=Math.sign(g.to-g.v);g.v=clamp(g.v+s*g.rate*dt,0,1);if(!g.use&&this.time>g.at){g.at=this.time+1.1;this.emit('noise',{kind:'shutter',x:g.x,z:g.z,r:9,y:g.y+1.5,id:-1,v:1})}if(!g.use&&g.v===1)this.emit('noise',{kind:'gate',x:g.x,z:g.z,r:9,y:g.y+.3,id:-1,v:1})}
+    // a rolling floor sends heavy things sliding
+    if(MAP.tiltAt&&this.phase!=='wait'){const a=this.tilt;for(const m of this.movers){const grip={crate:.085,cart:.03,barrel:.045}[m.kind],pull=Math.abs(a)>grip?(a-Math.sign(a)*grip)*11:0;m.v=((m.v||0)+pull*dt)*Math.exp(-dt*(pull?.7:3));if(Math.abs(m.v)<.02)continue;if(!this.shove(m,0,m.v*dt,null)){if(Math.abs(m.v)>.55)this.noise('push'+m.kind,m.x,m.z,8,{y:m.y+.3,up:.3});m.v*=-.12}}
+      for(const p of this.props)if(p.kind==='can'||p.kind==='bottle')if(Math.abs(a)>.03)p.vz+=a*7*dt}
     for(const l of this.lids)if(l.v!==l.to)l.v=l.to>l.v?Math.min(1,l.v+dt*3.4):Math.max(0,l.v-dt*4.5);
     for(const p of this.props){const v=hyp(p.vx,p.vz);if(v<.05){p.vx=p.vz=0;continue}const q={x:p.x,z:p.z,y:0},ox=p.x,oz=p.z;this.slide(q,p.vx*dt,p.vz*dt,.5);const hitx=Math.abs(q.x-ox-p.vx*dt)>.004,hitz=Math.abs(q.z-oz-p.vz*dt)>.004;p.x=q.x;p.z=q.z;if(hitx)p.vx*=-.45;if(hitz)p.vz*=-.45;if((hitx||hitz)&&v>.9)this.noise(p.kind,p.x,p.z,NOISY[p.kind]*.5,{v:.4});
       p.yaw+=p.spin*dt;const k=Math.exp(-dt*DRAG[p.kind]);p.vx*=k;p.vz*=k;p.spin*=k;if((p.kind==='can'||p.kind==='bottle')&&v>.35&&this.time>p.roll){p.roll=this.time+.3;this.noise('roll',p.x,p.z,2+v*2.4,{v:p.kind==='can'?1:.5})}}
@@ -292,14 +313,22 @@ export class Game{
         if(st===3)this.radio(b)}
       if(b.stage===3&&b.risk>RULES.risk[2]+22){b.risk=RULES.risk[1]+1;b.stage=2}}
     if(late&&(this.nextCall-=dt)<=0){this.nextCall=13;const h=this.hiders;if(h.length)this.radio(h[Math.floor(this.rnd()*h.length)])}
-    if((this.nextEvent-=dt)<=0){this.nextEvent=38+this.rnd()*30;const k=MAPS[this.map].sky?'crash':['outage','vent','crash','vent','outage'][Math.floor(this.rnd()*5)];
-      if(k==='crash'){const x=3+this.rnd()*(SIZE.x-16),z=2+this.rnd()*(SIZE.z-4);this.noise('crash',x,z,14,{y:2})}else{this.event={kind:k,until:this.time+(k==='outage'?11:14)};this.emit('event',{kind:k})}}
-    if(this.event&&this.time>this.event.until){this.emit('eventEnd',{kind:this.event.kind});this.event=null}
+    const beat=MAP.beat||{gap:38,rnd:30,list:MAP.sky?['crash']:['outage','vent','crash','vent','outage']};
+    if((this.nextEvent-=dt)<=0){this.nextEvent=beat.gap+this.rnd()*beat.rnd;const k=beat.list[Math.floor(this.rnd()*beat.list.length)];
+      if(k==='crash'){const x=3+this.rnd()*(SIZE.x-6),z=2+this.rnd()*(SIZE.z-4);this.noise('crash',x,z,14,{y:2})}else this.begin(k)}
+    if(this.event&&this.time>this.event.until)this.finishEvent()
+  }
+  /** The building does something. arg: which part of it. */
+  begin(kind){if(this.event)this.finishEvent(true);let arg=0;
+    if(kind==='wing'){arg=Math.floor(this.rnd()*MAP.zones.length);if(arg===this.wing)arg=(arg+1)%MAP.zones.length;this.wing=arg}
+    if(kind==='shutters')for(const g of this.gates)if(!g.use&&this.rnd()<.7){g.to=1;g.rate=.07}
+    this.event={kind,arg,until:this.time+LASTS[kind]};this.emit('event',{kind,arg})}
+  finishEvent(cut){const k=this.event.kind;this.emit('eventEnd',{kind:k});this.event=null;if(k==='shutters')for(const g of this.gates)if(!g.use){g.to=0;g.rate=.2}if(k==='blackout'&&!cut)this.begin('shutters')
   }
   radio(b){const place=placeAt(b.x,b.z,b.y);this.emit('radio',{place});for(const h of this.hunters)if(!h.key&&this.rnd()<.6)h.mind.tip={place,y:b.y,x:clamp(b.x+(this.rnd()-.5)*8,1,SIZE.x-1),z:clamp(b.z+(this.rnd()-.5)*6,1,SIZE.z-1)}}
 
   // ---------- the computer's survivors ----------
-  sees(a,b,range){const d=hyp(b.x-a.x,b.z-a.z,b.y-a.y);if(b.spot!=null||d>range)return false;if(d>1.6){const c=((b.x-a.x)*Math.sin(a.yaw)+(b.z-a.z)*Math.cos(a.yaw))/d;if(c<.42)return false}return ray(a.x,a.y+1.6,a.z,b.x,b.y+(b.prone?.25:b.crouch?.75:1.45),b.z,this.doors)>=1}
+  sees(a,b,range){const d=hyp(b.x-a.x,b.z-a.z,b.y-a.y);if(b.spot!=null||d>range)return false;if(d>1.6){const c=((b.x-a.x)*Math.sin(a.yaw)+(b.z-a.z)*Math.cos(a.yaw))/d;if(c<.42)return false}if(MAP.vents.length&&d>2)for(const{v,k}of this.steam())if(k>.4){const u=clamp(((v.x-a.x)*(b.x-a.x)+(v.z-a.z)*(b.z-a.z))/(d*d),0,1);if(hyp(a.x+(b.x-a.x)*u-v.x,a.z+(b.z-a.z)*u-v.z)<v.r*.8&&Math.abs(a.y+1-v.y)<2.6)return false}return ray(a.x,a.y+1.6,a.z,b.x,b.y+(b.prone?.25:b.crouch?.75:1.45),b.z,this.doors)>=1}
   go(b,x,z,avoid,y=0){const m=b.mind;m.route=path(b.x,b.z,x,z,avoid,b.y,y,this.clutter(b));m.i=0;m.stuck=0;m.goal=[x,z,y];return!!m.route}
   think(b,dt){
     const i=b.in={yaw:b.yaw,pitch:0,f:0,s:0,run:false,crouch:false,use:false,hold:false,tag:false},m=b.mind;
@@ -311,12 +340,13 @@ export class Game{
     if(!m.route)return;
     const p=m.route[m.i];if(!p){m.route=null;return}
     const dx=p[0]-b.x,dz=p[1]-b.z,d=hyp(dx,dz);if(d<(m.i===m.route.length-1?.22:.38)){if(++m.i>=m.route.length)m.route=null;return}
-    const want=Math.atan2(dx,dz),turn=wrap(want-b.yaw);i.yaw=b.yaw+clamp(turn,-9*dt,9*dt);const al=Math.cos(turn);i.f=al>.2?al:.15;i.run=!!m.run&&al>.6;i.crouch=!!m.creep;
+    const want=Math.atan2(dx,dz),turn=wrap(want-b.yaw);i.yaw=b.yaw+clamp(turn,-9*dt,9*dt);const al=Math.cos(turn);i.f=al>.2?al:.15;i.run=!!m.run&&al>.6;i.crouch=!!m.creep;if(HM<1.5&&(!free(b.x,b.z,1.75,b.y)||!free(b.x+Math.sin(b.yaw)*.55,b.z+Math.cos(b.yaw)*.55,1.75,b.y)&&free(b.x+Math.sin(b.yaw)*.55,b.z+Math.cos(b.yaw)*.55,1.2,b.y)))i.crouch=true;
+    for(const g of this.gates)if(g.use&&(g.to||g.v>.45)&&Math.abs(g.y-b.y)<1){const u=g.w/2,gx=g.axis==='x'?g.x:clamp(b.x,g.x-u,g.x+u),gz=g.axis==='x'?clamp(b.z,g.z-u,g.z+u):g.z;if(hyp(gx-b.x,gz-b.z)<1.1&&dx*(gx-b.x)+dz*(gz-b.z)>0){if(g.to)this.use(b,{type:'gate',gate:g});i.f=0}}
     for(const o of this.doors)if(!o.to&&Math.abs(o.y-b.y)<1&&hyp(o.x-b.x,o.z-b.z)<1.15&&(dx*(o.x-b.x)+dz*(o.z-b.z))>0){b.crouch=!!m.creep;this.use(b,{type:'door',door:o})}
     m.stuck=(m.stuck||0)+dt;if(m.stuck>.8){if(m.px!=null&&hyp(b.x-m.px,b.z-m.pz)<.18){const g=m.goal,jam=this.movers.find(q=>Math.abs(q.y-b.y)<1&&Math.abs(q.x-b.x)<q.hx+.6&&Math.abs(q.z-b.z)<q.hz+.6);if(jam){m.jam=jam.id;m.jamT=this.time+12}b.x+=(this.rnd()-.5)*.1;b.z+=(this.rnd()-.5)*.1;if((m.fails=(m.fails||0)+1)>4){m.route=null;m.fails=0}else this.go(b,g[0],g[1],null,g[2])}m.px=b.x;m.pz=b.z;m.stuck=0}
   }
   hunter(b,m){
-    const dark=(this.event?.kind==='outage'?.6:1)*(1-.62*fogAt(this.time)),see=this.hiders.filter(o=>this.time>o.safe&&this.sees(b,o,(o.prone?(o.sp<.1?3:5):o.crouch?(o.sp<.1?5:8):15)*b.skill*dark)).sort((p,q)=>apart(p,b)-apart(q,b))[0];
+    const still=o=>MAP.dummies.length&&o.sp<.1&&!(m.chase===o.id&&this.time-(m.seen?.t??-9)<2.5)?.3:1,dark=1-.62*fogAt(this.time),see=this.hiders.filter(o=>this.time>o.safe&&this.sees(b,o,this.lit(o)*still(o)*(o.prone?(o.sp<.1?3:5):o.crouch?(o.sp<.1?5:8):15)*b.skill*dark)).sort((p,q)=>apart(p,b)-apart(q,b))[0];
     if(see){m.searchFor=null;m.chase=see.id;m.seen={x:see.x,z:see.z,y:see.y,t:this.time};m.run=true;m.job='chase';if(see.on&&!see.on.walk&&see.y-b.y>.45&&see.y-b.y<2.4&&hyp(see.x-b.x,see.z-b.z)<1.7){m.climb=this.time+.7;m.next=.4}this.go(b,see.x,see.z,null,see.y);if(!m.route||apart(see,b)<1.2)m.route=[[see.x,see.z]],m.i=0;m.next=.12;return}
     if(m.searchFor)return;
     if(m.job==='chase'){const o=this.bodies[m.chase];                         // they ducked in somewhere: check right there
@@ -345,6 +375,7 @@ export class Game{
   }
   pickSpot(b,H,not){const free=SPOTS.filter(s=>s.id!==not&&!this.bodies.some(o=>o!==b&&(o.spot===s.id||o.mind.plan?.id===s.id)));return free.map(s=>({s,k:this.rnd()*14+(H.length?Math.min(14,Math.min(...H.map(h=>apart(h,s)))):0)-Math.max(0,apart(s,b)-(this.phase==='hide'?24:15))+(not>=0&&apart(s,b)<11?-8:0)})).sort((p,q)=>q.k-p.k)[0]?.s}
 }
+const LASTS={outage:11,vent:14,rumble:13,blackout:15,shutters:38,fair:26,wing:24,bell:7};   // seconds
 const EASE={crate:.42,cart:.8,barrel:.62},SLIDE={crate:.34,cart:.42,barrel:.36},HEAVY={crate:9.5,cart:8,barrel:7.5};   // how easily each slides, and how far it is heard
 const PR={can:.05,bottle:.05,box:.27,chair:.25},KICK={can:1.15,bottle:.95,box:.45,chair:.4},DRAG={can:.75,bottle:.6,box:4,chair:5},NOISY={can:11,bottle:9,box:4.5,chair:9};
 const HAS={locker:'lock',crate:'crate',bin:'bin',trunk:'bin'},LID=(s,open)=>HAS[s.type]?HAS[s.type]+(open?'O':'S'):'soft',LOUD={locker:8,tarp:3.5,crate:6,desk:3,table:3,bed:3,seat:4,trunk:7.5,bin:9,pump:3};

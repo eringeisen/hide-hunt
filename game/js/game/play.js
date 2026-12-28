@@ -18,13 +18,14 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
   const keys={},st={yaw:me.yaw,pitch:0,crouch:false,eye:1.66,bob:0,torch:true,free:false,paused:true,started:false,over:false,alarm:0,breath:0,ex:0,heart:0,fear:0,hint:0,fade:0,white:.9,red:0,room:1,glow:0,flick:null,next:0,reach:0,tx:0,ty:0};
   // ---------- the things that move ----------
   const M4=w.T.Matrix4,rot=new M4(),bodies=game.bodies.map(()=>({m:w.body(),ph:0,cr:0,sp:0,yaw:0})),arms=w.arms();
-  let doors=[],lids=[],props=[],chain=[],heavy=[],shown='';
+  let doors=[],lids=[],props=[],chain=[],heavy=[],gates=[],still=[],shown='',site=null;
   /** Put the right place on screen, with everything in it that moves. */
-  function furnish(){for(const m of[...doors,...lids,...props,...chain,...heavy])if(m)w.scene.remove(m);game.here();shown=game.map;w.setMap(shown);
-    doors=game.doors.map(d=>w.door(d));lids=SPOTS.map(s=>s.lid?w.lid(s):null);props=game.props.map(p=>w.prop(p.kind));chain=game.chains.map(()=>w.chain());heavy=game.movers.map(m=>{const v=w.mover(m);v.px=m.x;v.pz=m.z;return v});w.compile()}
-  furnish();const outdoors=()=>!!MAPS[shown].sky;
+  function furnish(){for(const m of[...doors,...lids,...props,...chain,...heavy,...gates,...still])if(m)w.scene.remove(m);game.here();shown=game.map;site=MAPS[shown];st.fade=0;w.setMap(shown);
+    doors=game.doors.map(d=>w.door(d));lids=SPOTS.map(s=>s.lid?w.lid(s):null);props=game.props.map(p=>w.prop(p.kind));chain=game.chains.map(()=>w.chain());heavy=game.movers.map(m=>{const v=w.mover(m);v.px=m.x;v.pz=m.z;return v});gates=game.gates.map(g=>w.gate(g));
+    still=site.dummies.map((d,i)=>{const m=w.body(),u=m.material.uniforms;u.uModel.value.makeRotationY(d.yaw).setPosition(d.x,d.y,d.z);u.uWipe.value=-.2;const g=gait(0,0,0,i*2.7,{seed:i,turn:[0,.5,-.45,.2][i%4],reach:d.pose===1?.95:0,nod:d.pose===2?.35:0});if(d.pose===2){g.rot[3][0]-=.5;g.rot[4][0]-=1.1}m.pose(g.rot,g.root);return m});w.compile()}
+  furnish();const outdoors=()=>!!site.sky;
   const tv=new w.V3(),HANDS=[1,-1].map(q=>({w:new w.V3(q*.2,-.5,-.35),L:new w.V3(-q*.3,.2,-1),P:new w.V3(-q,-.5,0),e:new w.V3(q*.33,-.7,-.17),pose:'rest'}));
-  const mine=()=>[...bodies.map(b=>b.m),arms,...doors,...lids.filter(Boolean),...props,...chain,...heavy];
+  const mine=()=>[...bodies.map(b=>b.m),arms,...doors,...lids.filter(Boolean),...props,...chain,...heavy,...gates,...still];
   const prev=()=>{for(const b of game.bodies){b.px=b.x;b.pz=b.z;b.pyy=b.y||0}for(const p of game.props){p.px=p.x;p.pz=p.z}};prev();
 
   // ---------- words on screen ----------
@@ -39,7 +40,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
     const idle=game.phase==='end'||game.phase==='wait';$('hud-time').textContent=idle?'':tm;$('hud-phase').textContent=game.phase==='wait'?'Waiting for one more person':game.phase==='hide'?'until the hunt begins':game.phase==='hunt'?(T<=RULES.lastCall?'final minute':'until time runs out'):'';
     $('hud-count').textContent=idle?'':`${n} hiding, ${game.hunters.length} hunting`;const pips=$('pips').children,here=game.bodies.filter(b=>b.team!=='out');for(let i=0;i<8;i++)pips[i].hidden=i>=here.length;here.sort((a,b)=>(a.team==='hunt')-(b.team==='hunt')||a.caughtAt-b.caughtAt).forEach((b,i)=>{pips[i].className=b.team+(b===me?' me':'')});
     const f=game.phase!=='end'&&!(game.phase==='hide'&&!hide)&&!me.searching?game.focus(me):null;let t='',sub='',key='use';
-    if(f){if(f.type==='door'){t=f.door.to?'Close the door':'Open the door';sub=st.crouch?'Slow and quiet':'Crouch first to do it quietly'}else if(f.type==='hide'){if(f.spot.lid){t=(f.open?SHUT:OPEN)[f.spot.type];sub='Hold to hide inside'}else t=WORD[f.spot.type]}else if(f.type==='shut'){t=SHUT[f.spot.type];sub='Empty'}else if(f.type==='exit'){t='Climb out'}else{t=LOOK[f.spot.type]}}
+    if(f){if(f.type==='door'){t=f.door.to?'Close the door':'Open the door';sub=st.crouch?'Slow and quiet':'Crouch first to do it quietly'}else if(f.type==='hide'){if(f.spot.lid){t=(f.open?SHUT:OPEN)[f.spot.type];sub='Hold to hide inside'}else t=WORD[f.spot.type]}else if(f.type==='shut'){t=SHUT[f.spot.type];sub='Empty'}else if(f.type==='gate'){t=f.gate.to?'Lift the shutter':'Pull the shutter down';sub=st.crouch?'Slow and quiet':'Loud. Crouch first to do it quietly'}else if(f.type==='exit'){t='Climb out'}else{t=LOOK[f.spot.type]}}
     if(!t&&!me.searching&&!me.go&&!me.prone&&!(me.slide>0)&&me.spot==null&&game.phase!=='end'&&!(game.phase==='hide'&&!hide)&&(me.y-(me.floor||0))<.05){const g=game.hurdle(me);if(g){t=g.k==='ladder'?(g.y1>g.y0?'Climb up the ladder':'Climb down the ladder'):g.k==='mantle'?'Climb up':'Vault over';key='jump'}}$('prompt-k').textContent=label(key);
     $('prompt').hidden=!t&&!me.searching;if(t){$('prompt-t').textContent=t;$('prompt-s').textContent=sub}if(me.searching){$('prompt-t').textContent='Searching';$('prompt-s').textContent=''}$('prompt-bar').style.transform=`scaleX(${me.searching?me.searching.t/RULES.search:me.press?clamp((me.press.t-.06)/(RULES.hold-.06)):0})`;
     $('loud').style.setProperty('--v',clamp(me.loud/16));$('loud').hidden=!hide||game.phase==='end';
@@ -49,7 +50,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
   // ---------- what the building tells us ----------
   const chirp=(p,big)=>{sound.siren(big?.24:.13,big?8.5:3.6)};
   function hear(e){
-    if(e.t==='noise'&&fx){const own=e.id===me.id,near=hyp(e.x-me.x,e.z-me.z);if(own)fx.play(e,true);else if(near<40){const r=game.reach(e.x,e.z,me.x,me.z,e.y>3?3.4:0,me.y);fx.play(e,false,{d:r.d+(game.event?.kind==='vent'?3:0),near})}}
+    if(e.t==='noise'&&fx){const own=e.id===me.id,near=hyp(e.x-me.x,e.z-me.z);if(own)fx.play(e,true);else if(near<40){const r=game.reach(e.x,e.z,me.x,me.z,e.y>3?e.y-.3:0,me.y),q=Math.min(game.hush(e.x,e.z),game.hush(me.x,me.z));fx.play(e,false,{d:r.d+Math.min(30,(1/q-1)*3.6),near,echo:site.twist==='echo'})}}
     else if(e.t==='round'){if(shared&&e.wait)game.phase='wait';else{if(shared)game.phase='hide';fx?.say('hiding',.55,.6)}st.alarm=0;if(st.started){if(!shared)me=game.bodies.find(b=>b.key===KEY);st.yaw=me.yaw;st.pitch=0;st.crouch=st.prone=false;st.fade=0;st.over=false;if(e.map!==st.mapWas)say(NAMES[e.map],'','',2.2);st.mapWas=e.map;tell()}}
     else if(e.t==='hunt'){st.alarm=1;st.long=game.time+7;chirp(0,true);fx?.say('hunt',.6,2.6);say('The hunt begins','No one is safe.','hunt',3.6,true)}
     else if(e.t==='caught'){
@@ -65,7 +66,14 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
     else if(e.t==='fresh'&&e.id===me.id)note('New ground. The trail behind you is cold.',2.5);
     else if(e.t==='flicker')st.flick={...e,until:game.time+2.6};
     else if(e.t==='radio'){fx?.say('report',.4);if(me.team==='hunt')note('Movement reported near '+e.place+'.',7);else note('The speakers just reported movement near '+e.place+'.',5)}
-    else if(e.t==='event'){if(e.kind==='outage'){fx?.flat('slam',.5,.6);fx?.say('power',.5,1.2);note('Power failure.',4)}else if(e.kind==='vent'){fx?.say('vent',.45,.4);wind(14);note('The fans are roaring. It’s harder to hear anyone.',4.5)}}
+    else if(e.t==='event'){if(e.kind==='outage'){fx?.flat('slam',.5,.6);fx?.say('power',.5,1.2);note('Power failure.',4)}else if(e.kind==='vent'){fx?.say('vent',.45,.4);wind(14);note(site.windNote||'The fans are roaring. It’s harder to hear anyone.',4.5)}
+      else if(e.kind==='rumble'){fx?.flat('train',.9);note('A train somewhere in the dark. It covers every sound.',4.5)}
+      else if(e.kind==='blackout'){fx?.flat('slam',.6,.55);fx?.say('power',.5,1.2);note('The power is out. Fifteen seconds of darkness.',5)}
+      else if(e.kind==='shutters'){fx?.flat('alarm',.55);note('Emergency power. The security shutters are coming down.',5)}
+      else if(e.kind==='wing'){fx?.flat('slam',.45,.6);note('Power failure in '+site.zones[e.arg].name+'.',4.5)}
+      else if(e.kind==='bell'){fx?.flat('bell',.95);note('The bell. Nobody can hear you move.',3.5)}
+      else if(e.kind==='fair'){fx?.flat('fair',.6);note('The carnival wakes up. Music hides your steps, but the lights can show you.',6)}}
+    else if(e.t==='eventEnd'){if(e.kind==='shutters')note('The shutters are lifting.',3.5);else if(e.kind==='wing')note('The power is back.',3);else if(e.kind==='fair')note('The rides are slowing down.',3)}
     else if(e.t==='join'&&e.id!==me.id)note(e.name+' joined the game.',4);
     else if(e.t==='leave'&&e.id!==me.id)note(e.name+' left the game.',4);
     else if(e.t==='taken'&&e.id===me.id)note('Someone is already hiding in there.',2.2);
@@ -120,10 +128,20 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
     if(game.map!==shown){furnish();prev();a=1;st.fy=null}   // a new round somewhere else
     const U=w.U,t=game.time,O=w.out;U.uT.value=t;
     // lights: the siren takes the lamps down and brings the red up
-    const surge=t<(st.long||0)?1:st.alarm;st.alarm=Math.max(0,st.alarm-dt/3.6);const dead=game.event?.kind==='outage'?1:0,hunt=game.phase!=='hide'&&game.phase!=='wait';
+    const surge=t<(st.long||0)?1:st.alarm;st.alarm=Math.max(0,st.alarm-dt/3.6);const ek=game.event?.kind,dead=ek==='outage'||ek==='blackout'?1:0,hunt=game.phase!=='hide'&&game.phase!=='wait';
     st.white=lerp(st.white,outdoors()?(st.over?1:dead?.7:(hunt?.82:1)*(1-.3*surge)):st.over?.75:dead?.0:(hunt?.55:.72)*(1-.8*surge),1-Math.exp(-dt*(dead?14:5)));st.red=lerp(st.red,st.over?.25:dead?.3:Math.max(hunt?.13:0,surge*.72),1-Math.exp(-dt*6));st.room=lerp(st.room,dead?0:1-.7*surge,1-Math.exp(-dt*8));
-    U.uWhite.value=st.white*(1-.12*(Math.sin(t*37)>.97));U.uRed.value=st.red;U.uRoom.value=st.room*(Math.sin(t*1.7)+Math.sin(t*23)>1.72?.35:1);
-    const fl=st.flick;{const g=game.fog,b=outdoors()?.0065:.0125;w.fog.value=b+g*g*.15;const up=g>(st.fogWas||0)+1e-5;if(up&&g>.12&&!st.fogIn){st.fogIn=true;note('Fog is rolling in.',4)}if(!up&&g<.6&&st.fogIn){st.fogIn=false;note('The fog is lifting.',4)}st.fogWas=g}U.uFlick.value.set(fl?.x||0,fl?.z||0,fl?.s||1,fl&&t<fl.until?.35+.6*(Math.sin(t*41)*Math.sin(t*17)>0?1:0):0);
+    const LK=site.look;if(LK){                                       // newer maps: sky and lamps are separate lights, so the storm goes on when the power fails
+      const dim=st.over?.85:ek==='blackout'?0:dead?.04:ek==='shutters'?.12:(hunt?.78:1)*(1-.55*surge);st.room=lerp(st.room,dim,1-Math.exp(-dt*(dead?16:5)));st.white=lerp(st.white,ek==='blackout'?.5:1,1-Math.exp(-dt*6));
+      st.red=lerp(st.red,st.over?.2:ek==='blackout'?0:ek==='fair'?.3:Math.max(ek==='shutters'?.85:dead?.35:hunt?.12:0,surge*.72),1-Math.exp(-dt*(ek==='shutters'?1.6:5)));
+      const zk=ek==="wing"?.92:0,z=site.zones[game.event?.arg||0];U.uZk.value=lerp(U.uZk.value,zk,1-Math.exp(-dt*9));if(zk&&z)U.uZone.value.set(z.x0,z.z0,z.x1,z.z1);
+      st.fest=lerp(st.fest||0,ek==='fair'?1:0,1-Math.exp(-dt*2.5));U.uFest.value=st.fest;w.turnRides(st.paused&&!shared?0:dt,st.fest);
+      if(LK.storm){const c=Math.floor(t/11),h=Math.abs(Math.sin(c*127.1)*43758.5)%1,q=t-c*11-1-h*7;let b=q>0&&q<.9?Math.max(0,Math.exp(-q*7)+.7*Math.exp(-Math.pow((q-.32)*13,2))):0;if(q>0&&st.boltAt!==c){st.boltAt=c;if(!st.paused&&q<1)fx?.flat('thunder',(LK.thunder??.5)*(.5+.5*h),.8+h*.3,.7+h*1.6)}st.bolt=b}else st.bolt=0;U.uBolt.value=st.bolt;st.white1=st.white*(1+st.bolt*(LK.storm||0))}
+    U.uWhite.value=(LK?st.white1:st.white)*(LK?1:1-.12*(Math.sin(t*37)>.97));U.uRed.value=st.red;U.uRoom.value=st.room*(Math.sin(t*1.7)+Math.sin(t*23)>1.72?.35:1);
+    const fl=st.flick;{const g=game.fog,b=LK?.fog??(outdoors()?.0065:.0125);w.fog.value=b+g*g*.15;const up=g>(st.fogWas||0)+1e-5;if(up&&g>.12&&!st.fogIn){st.fogIn=true;note('Fog is rolling in.',4)}if(!up&&g<.6&&st.fogIn){st.fogIn=false;note('The fog is lifting.',4)}st.fogWas=g}
+    if(site.vents.length){const l=game.steam().map(q=>({...q,d:hyp(q.v.x-me.x,q.v.z-me.z)+Math.abs(q.v.y-1.2-(me.y||0))*2})).sort((a,b)=>a.d-b.d);for(let i=0;i<6;i++){const q=l[i];q&&q.d<34?w.puff(i,q.v.x,q.v.y,q.v.z,q.k*1.5,q.v.r):w.puff(i,0,0,0,0)}for(const q of l){const c=Math.floor((t+q.v.off)/q.v.period);if(q.v.heard!==c&&q.k>0){q.v.heard=c;if(q.d<26&&!st.paused){const r=game.reach(q.v.x,q.v.z,me.x,me.z,Math.max(0,q.v.y-1.2),me.y);fx?.play({kind:'steam',x:q.v.x,y:q.v.y,z:q.v.z,r:13,v:1},false,{d:r.d,near:hyp(q.v.x-me.x,q.v.z-me.z)})}}}}else if(st.puffed!==shown){for(let i=0;i<6;i++)w.puff(i,0,0,0,0)}st.puffed=shown;
+    game.gates.forEach((g,i)=>gates[i].set(g.v));
+    const lean=game.tilt;U.uTilt.value=lean;
+    U.uFlick.value.set(fl?.x||0,fl?.z||0,fl?.s||1,fl&&t<fl.until?.35+.6*(Math.sin(t*41)*Math.sin(t*17)>0?1:0):0);
     // everybody else
     game.bodies.forEach((b,i)=>{const v=bodies[i],m=v.m,x=lerp(b.px,b.x,a),z=lerp(b.pz,b.z,a);v.sp=lerp(v.sp,b.sp,1-Math.exp(-dt*10));v.cr=lerp(v.cr,b.crouch?1:0,1-Math.exp(-dt*9));v.yaw=angle(v.yaw,b.yaw,1-Math.exp(-dt*14));v.ph+=v.sp*dt*(b.crouch?4.6:v.sp>3.4?2.15:3.6);
       m.visible=b.team!=='out'&&b.spot==null&&(b!==me||st.over);v.y=Math.abs((v.y??0)-(b.y||0))>.6?b.y||0:lerp(v.y??0,b.y||0,1-Math.exp(-dt*(Math.abs(b.vy||0)>.1?60:16)));const u=m.material.uniforms;{v.pr=lerp(v.pr||0,b.prone&&!(b.slide>0)?1:0,1-Math.exp(-dt*8));v.sl=lerp(v.sl||0,b.slide>0?1:0,1-Math.exp(-dt*14));v.go=lerp(v.go||0,b.go?1:0,1-Math.exp(-dt*12));const M=u.uModel.value;M.makeRotationY(v.yaw);const A=v.pr*1.46-v.sl*.95+v.go*.35,k=v.pr*.9-v.sl*.55;M.multiply(rot.makeRotationX(A));M.setPosition(x-Math.sin(v.yaw)*k,v.y+v.pr*.09+v.sl*.16,z-Math.cos(v.yaw)*k)}u.uWipe.value=b.team==='hide'?-.2:b.caughtAt?lerp(-.2,2.1,clamp((t-b.caughtAt)/1.1)):2.2;
@@ -132,7 +150,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
     game.movers.forEach((m,i)=>{const v=heavy[i],k=Math.hypot(m.x-v.px,m.z-v.pz)>1.5?1:1-Math.exp(-dt*(shared?16:30));v.px=lerp(v.px,m.x,k);v.pz=lerp(v.pz,m.z,k);v.material.uniforms.uModel.value.makeTranslation(v.px,m.y,v.pz)});
     lids.forEach((l,i)=>l?.set(game.lids[i].v));
     game.props.forEach((p,i)=>{const m=props[i].material.uniforms.uModel.value,x=lerp(p.px,p.x,a),z=lerp(p.pz,p.z,a);if(p.kind==='can'||p.kind==='bottle'){const v=hyp(p.vx,p.vz);p.rollA=(p.rollA||0)+v*dt/.037;if(v>.2)p.dir=Math.atan2(p.vx,p.vz);m.makeRotationY(p.dir??p.yaw).multiply(rot.makeRotationX(p.rollA))}else m.makeRotationY(p.yaw);m.setPosition(x,props[i].y,z)});
-    game.chains.forEach((c,i)=>{const top=Math.min(c.y,3.6)+(c.Y||0);chain[i].material.uniforms.uModel.value.makeRotationZ(c.swing*.32*Math.sin(t*3.1+i)).multiply(rot.makeRotationX(c.swing*.2*Math.cos(t*2.7))).setPosition(c.x,top,c.z)});
+    game.chains.forEach((c,i)=>{const top=(site.old?Math.min(c.y,3.6):c.y)+(c.Y||0);chain[i].material.uniforms.uModel.value.makeRotationZ(c.swing*.32*Math.sin(t*3.1+i)).multiply(rot.makeRotationX(c.swing*.2*Math.cos(t*2.7)-lean*1.5)).setPosition(c.x,top,c.z)});
     // me
     const mx=lerp(me.px,me.x,a),mz=lerp(me.pz,me.z,a),cam=w.cam,spot=me.spot!=null?SPOTS[me.spot]:null;let hideType=0;
     {const y=lerp(me.pyy||0,me.y||0,a),air=(me.y||0)>(me.floor||0)+.03;st.fy=st.fy==null||air||me.go||Math.abs(y-st.fy)>.7?y:lerp(st.fy,y,1-Math.exp(-dt*15))}   // steps feel like a slope, not a ladder
@@ -144,7 +162,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
     const hit=me.caughtAt&&st.hit&&t-st.hit<1.5?t-st.hit:-1;if(hit>=0){const k=Math.exp(-hit*3);yaw+=Math.sin(hit*30)*.05*k;pitch=lerp(pitch,-.62,Math.sin(clamp(hit/1.5)*Math.PI));roll+=Math.sin(hit*22)*.06*k}
     if(st.over&&game.winner?.length){const b=game.winner[0],s=b.spot!=null?SPOTS[b.spot]:null,q=t-st.endAt,cx=st.wx=s?s.ex:b.x,cz=st.wz=s?s.ez:b.z,cy=st.wy=s?s.y:b.y||0;if(st.camFor!==game.round){st.camFor=game.round;let k=-9;for(let i=0;i<24;i++){const a=b.yaw+(i%2?1:-1)*(i>>1)*.27+.45;let c=1;for(const da of[-.16,0,.16])for(const y of[.7,1.45])c=Math.min(c,ray(cx,cy+y,cz,cx+Math.sin(a+da)*3.1,cy+y,cz+Math.cos(a+da)*3.1,game.doors));const v=Math.min(1,c)-i*.012;if(v>k){k=v;st.camA=a}}}
       const an=st.camA+Math.sin(q*.3)*.12;let R=2.7-.05*q;const f=ray(cx,cy+1.4,cz,cx+Math.sin(an)*R,cy+1.5,cz+Math.cos(an)*R,game.doors);if(f<1)R=Math.max(.9,R*f-.15);ex=cx+Math.sin(an)*R;ez=cz+Math.cos(an)*R;ey=cy+1.45;yaw=an+Math.PI;pitch=-.04;roll=0;hideType=0;if(s){b.spot=null;b.x=b.px=s.ex;b.z=b.pz=s.ez;b.y=s.y}}
-    {const q=me.slide>0?1:0;st.tilt=lerp(st.tilt||0,q,1-Math.exp(-dt*10));roll+=st.tilt*.07;if(me.dodging>0)roll+=.09*Math.sin((me.ddir||0)-yaw);if(me.go&&me.go.k!=='ladder')pitch-=.10*Math.sin(Math.PI*clamp(me.go.t/me.go.T))}
+    {const q=me.slide>0?1:0;st.tilt=lerp(st.tilt||0,q,1-Math.exp(-dt*10));roll+=st.tilt*.07;if(lean){roll+=lean*Math.sin(yaw)*.0-lean*Math.cos(yaw+Math.PI/2)*.6;pitch+=lean*Math.cos(yaw)*.35}if(me.dodging>0)roll+=.09*Math.sin((me.ddir||0)-yaw);if(me.go&&me.go.k!=='ladder')pitch-=.10*Math.sin(Math.PI*clamp(me.go.t/me.go.T))}
     st.back=lerp(st.back||0,keys.back&&!spot&&!st.over&&!st.paused?1:0,1-Math.exp(-dt*16));if(st.back>.004){yaw+=Math.PI*ease(st.back);pitch*=1-st.back}   // a glance over the shoulder: you keep running the way you were
     cam.position.set(ex,ey,ez);cam.rotation.set(pitch,yaw+Math.PI,roll,'YXZ');const fov=(run?76:72)+(spot?-4:0);if(Math.abs(cam.fov-fov)>.05){cam.fov=lerp(cam.fov,fov,1-Math.exp(-dt*6));cam.updateProjectionMatrix()}
     if(!st.over)fx?.ears(ex,ey,ez,yaw);
@@ -176,7 +194,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
     // the mask: breath on the glass, fear at the edges
     st.ex=clamp(st.ex+(run?dt*.16:-dt*.09));let near=99;if(me.team==='hide'&&hunt&&!st.over)for(const h of game.hunters)near=Math.min(near,game.reach(h.x,h.z,me.x,me.z,h.y||0,me.y).d);st.fear=lerp(st.fear,clamp((11-near)/8),1-Math.exp(-dt*3));
     st.next-=dt;if(st.next<0&&!st.paused&&st.started&&!st.over){const e=Math.max(st.ex,st.fear*.6);st.inh=!st.inh;st.next=(st.inh?1.25:1.9)/(1+1.3*e)}st.breath=lerp(st.breath,st.inh?.15:.55+.6*st.ex,1-Math.exp(-dt*2.2));
-    st.fade=clamp(st.fade+(st.started?dt/1.6:0),st.started?0:.28,1);
+    st.fade=w.lit?clamp(st.fade+(st.started?dt/1.6:0),st.started?0:.28,1):0;for(const m of still){const g=m.material.uniforms.uModel.value.elements,d=hyp(g[12]-ex,g[14]-ez);m.visible=d<30;for(const h of m.gloves)h.visible=d<8}
     O.uCam.value=st.over?0:1;O.uHide.value=st.over?0:hideType;U.uWhite.value*=hideType?1.5:1;U.uRoom.value*=hideType?1.7:1;O.uBreath.value=st.breath;O.uFear.value=st.fear;O.uAlarm.value=lerp(O.uAlarm.value,surge*.3*(st.over?0:1)*(.6+.4*Math.sin(t*5.2)),1-Math.exp(-dt*8));O.uFade.value=st.paused?.42*st.fade:st.fade;
     const g=hit>=0?.95:0;st.glow=lerp(st.glow,g,1-Math.exp(-dt*5));O.uTeam.value=1+st.glow*.26;if(st.glow<.01)O.uTeam.value=0;O.uT.value=t%50+Math.random();w.draw();
   }
