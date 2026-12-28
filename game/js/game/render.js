@@ -80,6 +80,7 @@ const FS_BODY=`precision highp float;`+LIGHT+COL+`uniform sampler2D uG,uY;unifor
 vec3 tap(vec2 p){p/=1024.;vec3 g=texture(uG,p).rgb,y=texture(uY,p).rgb;return lin(mix(g,y,smoothstep(uWipe+.03,uWipe-.03,vR.y)));}
 void main(){vec3 r=normalize(vRn);float y=950.-vR.y*460.;float f=pow(max(r.z,0.),1.5),b=pow(max(-r.z,0.),1.5),s=pow(abs(r.x),3.)*(vPart>.5||vR.y>1.6?1.:0.);if(vPart>.5&&vPart<2.5&&vR.x*r.x<0.)s=0.;
   vec3 c=(tap(vec2(199.+vR.x*460.,y))*f+tap(vec2(838.-vR.x*460.,y))*b+tap(vec2(532.-vR.z*460.,y))*s)/(f+b+s+1e-3);
+  if(vPart>.5&&vPart<2.5&&vR.y<1.34){float hi=max(c.r,max(c.g,c.b)),st=(hi-min(c.r,min(c.g,c.b)))/(hi+.001);vec3 e=tap(vec2(532.-vR.z*460.,y));c=mix(c,e,max(smoothstep(.10,.22,hi)*(1.-smoothstep(.15,.36,st)),smoothstep(1.34,1.22,vR.y)*.6*step(vR.x*r.x,0.)));}   // forearms: no scraps of whatever stood behind the arm in the picture
   vec3 n=normalize(vN);vec3 q=dFdx(vP),w=dFdy(vP);float l=dot(c,vec3(.33));vec3 gr=(cross(w,n)*dFdx(l)+cross(n,q)*dFdy(l))/(dot(q,cross(w,n))+1e-6);if(dot(gr,gr)<1e4)n=normalize(n-gr*.012);
   if(uSelf>.5){float hi=max(c.r,max(c.g,c.b)),st=(hi-min(c.r,min(c.g,c.b)))/(hi+.001);c=mix(c,c*.12,smoothstep(.12,.3,hi)*(1.-smoothstep(.12,.34,st)));}bool mask=vR.y>1.62;c*=1.9;vec3 k=shade(c,vP,n,normalize(vN),mask?.5:.12);k+=c*vec3(.02)*uSelf;vec3 v=normalize(uEye-vP);float rim=pow(1.-max(dot(normalize(vN),v),0.),3.);vec3 e=lum(cells(vP-v*.6),vP);k+=e*rim*.10*(c+.05);
   // light in the lenses
@@ -87,16 +88,16 @@ void main(){vec3 r=normalize(vRn);float y=950.-vR.y*460.;float f=pow(max(r.z,0.)
   o=vec4(k,1.);}`;
 const VS_PLAIN=`precision highp float;in vec3 position,normal;uniform mat4 viewMatrix,projectionMatrix,uModel;out vec3 vP,vN,vR;void main(){vec4 w=uModel*vec4(position,1.);vP=w.xyz;vR=position;vN=normalize(mat3(uModel)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FS_PLAIN=`precision highp float;`+LIGHT+`uniform vec4 uC;uniform float uEmit;in vec3 vP,vN,vR;out vec4 o;void main(){vec3 n=normalize(vN);o=vec4(uEmit>0.?uC.rgb*uEmit:shade(uC.rgb,vP,n,n,uC.a),1.);}`;
-// black rubber gloves: dusty on the high parts, shiny in the creases
+// heavy work gloves: scuffed leather, a darker strap, a canvas cuff
 const VS_GLOVE=`precision highp float;in vec3 position,normal;uniform mat4 viewMatrix,projectionMatrix,uModel;uniform float uNear;out vec3 vP,vN,vR;void main(){vec4 w=uModel*vec4(position,1.);vP=w.xyz;vR=position;vN=normalize(mat3(uModel)*normal);gl_Position=projectionMatrix*viewMatrix*w;gl_Position.z=mix(gl_Position.z,-gl_Position.w+(gl_Position.z+gl_Position.w)*.05,uNear);}`;
 const FS_GLOVE=`precision highp float;`+LIGHT+`uniform float uNear;in vec3 vP,vN,vR;out vec4 o;
 float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=0.;for(int k=0;k<8;k++){vec3 c=vec3(k&1,(k>>1)&1,(k>>2)&1);vec3 w=mix(1.-f,f,c);a+=h3(i+c+7.)*w.x*w.y*w.z;}return a;}
 float bump(vec3 p){return n3(p*95.)*.5+n3(p*vec3(60.,210.,60.))*.5+n3(p*420.)*.18;}
 void main(){vec3 ng=normalize(vN);float e=.0016,b=bump(vR);vec3 g=vec3(bump(vR+vec3(e,0,0)),bump(vR+vec3(0,e,0)),bump(vR+vec3(0,0,e)))-b;
-  vec3 dx=dFdx(vP),dy=dFdy(vP);float l=b;vec3 gr=(cross(dy,ng)*dFdx(l)+cross(ng,dx)*dFdy(l))/(dot(dx,cross(dy,ng))+1e-7);vec3 n=normalize(ng-clamp(gr*.0016,-.55,.55));
-  float d=smoothstep(.45,.75,n3(vR*46.)+.18*n3(vR*160.));vec3 c=mix(vec3(.016,.017,.017),vec3(.085,.075,.058),d*.55);
-  vec3 k=shade(c,vP,n,ng,mix(.62,.18,d));vec3 v=normalize(uEye-vP);float rim=pow(1.-max(dot(ng,v),0.),3.);vec3 a=lum(cells(vP+n*.5),vP);k+=a*rim*.055+c*.03*uNear;o=vec4(k,1.);}`;
+  vec3 dx=dFdx(vP),dy=dFdy(vP);float cuff=smoothstep(.026,.03,vR.y),l=mix(b,sin(vR.y*900.)*.12+n3(vR*150.)*.9,cuff)-1.1*smoothstep(.0035,.0,abs(vR.y-.055))*cuff;vec3 gr=(cross(dy,ng)*dFdx(l)+cross(ng,dx)*dFdy(l))/(dot(dx,cross(dy,ng))+1e-7);vec3 n=normalize(ng-clamp(gr*.0016,-.55,.55));
+  float d=smoothstep(.45,.75,n3(vR*46.)+.18*n3(vR*160.));vec3 c=mix(vec3(.040,.035,.029),vec3(.150,.122,.086),d*.7);c=mix(c,mix(vec3(.050,.052,.044),vec3(.115,.108,.084),d),cuff);float st=step(abs(vR.y-.012),.013)*step(.05,length(vR.xz));c=mix(c,vec3(.018,.018,.017),st);
+  vec3 k=shade(c,vP,n,ng,mix(.30,.12,d)*(1.-.6*cuff));vec3 v=normalize(uEye-vP);float rim=pow(1.-max(dot(ng,v),0.),3.);vec3 a=lum(cells(vP+n*.5),vP);k+=a*rim*.055+c*.03*uNear;o=vec4(k,1.);}`;
 // a dead evening: smoke, a low sun behind it, and what is left of the city
 const VS_SKY=`precision highp float;in vec3 position;uniform mat4 viewMatrix,projectionMatrix;uniform vec3 uEye;uniform float uTilt;out vec3 vD;void main(){float c=cos(uTilt),s=sin(uTilt);vD=vec3(position.x,position.y*c+position.z*s,position.z*c-position.y*s);gl_Position=projectionMatrix*viewMatrix*vec4(uEye+position*40.,1.);gl_Position.z=gl_Position.w*.99999;}`;
 const FS_SKY=`precision highp float;uniform float uT,uWhite,uRed,uSky,uBolt;in vec3 vD;out vec4 o;
@@ -239,9 +240,9 @@ export async function makeWorld(canvas,blobs,light){
   const bin=Uint8Array.from(atob(JSON.parse(await blobs['survivor.json'].text()).data),c=>c.charCodeAt(0)).buffer,[nv,ni]=new Uint32Array(bin,0,2),D=new Float32Array(bin,8,nv*10),IX=new Uint16Array(bin,8+nv*40,ni);
   const attr=(o,s)=>{const a=new Float32Array(nv*s);for(let i=0;i<nv;i++)for(let k=0;k<s;k++)a[i*s+k]=D[i*10+o+k];return new T.BufferAttribute(a,s)};
   const at={position:attr(0,3),normal:attr(3,3),aW:attr(6,4)},bodyG=keep=>{const g=new T.BufferGeometry();for(const k in at)g.setAttribute(k,at[k]);const l=[];for(let i=0;i<ni;i+=3)if(keep(D[IX[i]*10+9],D[IX[i]*10+1]))l.push(IX[i],IX[i+1],IX[i+2]);g.setIndex(l);return g};
-  const full=bodyG((p,y)=>!((p===1||p===2)&&y<.925)),armsG=bodyG((p,y)=>(p===1||p===2)&&y<1.62&&y>=.925),uG={value:await suit('suit-green.webp')},uY={value:await suit('suit-yellow.webp')};
+  const full=bodyG((p,y)=>!((p===1||p===2)&&y<.925)),uG={value:await suit('suit-green.webp')},uY={value:await suit('suit-yellow.webp')};
   const body=(g=full,near=0)=>{const m=add(g,mat(VS_BODY,FS_BODY,{uG,uY,uModel:{value:one()},uB:{value:J.map(one)},uWipe:{value:-.2},uSelf:{value:near},uNear:{value:near}},{side:near?T.DoubleSide:T.FrontSide}));m.gloves=[hand(1,near,m),hand(-1,near,m)];m.grip=false;m.pose=(rot,root)=>{const B=m.material.uniforms.uB.value;J.forEach((j,i)=>{const r=rot[i]||[0,0,0];tm.makeRotationFromEuler(te.set(r[0],r[1],r[2],'YXZ'));tm.setPosition(j[0],j[1],j[2]);tm.multiply(t2.makeTranslation(-j[0],-j[1],-j[2]));if(PA[i]<0){tm.premultiply(t2.makeTranslation(...root))}else tm.premultiply(B[PA[i]]);B[i].copy(tm)});
-    for(const s of[1,-1]){const g=m.gloves[s>0?0:1];HM.copy(m.material.uniforms.uModel.value).multiply(B[s>0?4:6]).multiply(t2.makeTranslation(-.268*s,.905,.005));g.show(HM,m.grip&&s>0?'grip':'rest',m.grip&&s>0)}};return m},HM=one();
+    for(const s of[1,-1]){const g=m.gloves[s>0?0:1];HM.copy(m.material.uniforms.uModel.value).multiply(B[s>0?4:6]).multiply(t2.makeTranslation(-.268*s,.912,.005)).multiply(t2.makeScale(1.15,1.12,1.15));g.show(HM,m.grip&&s>0?'grip':m.fist?'run':'rest',m.grip&&s>0)}};return m},HM=one();
   // hands
   const HD=JSON.parse(await blobs['gloves.json'].text()),raw=(s,A)=>new A(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer),HG={1:{},[-1]:{}};
   for(const k in HD){const h=HD[k],p=raw(h.p,Int16Array),n=raw(h.q,Int8Array),f=raw(h.f,Uint16Array);for(const s of[1,-1]){const g=new T.BufferGeometry(),P=new Float32Array(p.length),N=new Float32Array(p.length),F=f.slice();for(let i=0;i<p.length;i++){const m=i%3===0?s:1;P[i]=p[i]/1e5*m;N[i]=n[i]/127*m}if(s<0)for(let i=0;i<F.length;i+=3){const t=F[i];F[i]=F[i+1];F[i+1]=t}
@@ -249,15 +250,7 @@ export async function makeWorld(canvas,blobs,light){
   const torchG=(()=>{const g=new T.LatheGeometry([[0,-.07],[.016,-.07],[.018,-.066],[.018,.05],[.02,.054],[.027,.075],[.027,.105],[.024,.107],[.022,.1],[0,.1]].map(p=>new T.Vector2(...p)),16);g.rotateX(Math.PI/2);return g})();
   /** side 1 is the right hand. Its palm faces +x in its own frame, fingers down, thumb forward. */
   const hand=(side,near,parent)=>{const m=add(HG[side].rest,mat(VS_GLOVE,FS_GLOVE,{uModel:{value:one()},uNear:{value:near}}),parent),t=add(torchG,mat(VS_GLOVE,FS_GLOVE,{uModel:{value:one()},uNear:{value:near}}),m);t.visible=false;
-    m.show=(M,pose,torch)=>{const g=HG[side][pose];if(m.geometry!==g)m.geometry=g;m.material.uniforms.uModel.value.copy(M);t.visible=!!torch;if(torch)t.material.uniforms.uModel.value.copy(M).multiply(t2.makeTranslation(side*.038,-.078,.01))};return m};
-  const WR=new T.Vector3(-.268,.905,.005),EL=new T.Vector3(-.246,1.191,-.028);
-  /** Your own two arms, placed straight in front of the camera. h: {w: wrist, e: elbow, L: fingers, P: palm, pose} for [right,left] */
-  const ownArms=()=>{const m=body(armsG,1),G=[hand(1,1,m),hand(-1,1,m)],X=new T.Vector3(),Y=new T.Vector3(),Z=new T.Vector3(),a=one(),b=one(),A=one();for(const g of m.gloves)g.visible=false;
-    m.place=(camM,hs)=>{m.material.uniforms.uModel.value.copy(camM);const B=m.material.uniforms.uB.value;hs.forEach((h,i)=>{const s=i?-1:1;
-      Y.copy(h.L).normalize().negate();X.copy(h.P).multiplyScalar(s);X.addScaledVector(Y,-X.dot(Y)).normalize();Z.crossVectors(X,Y);A.makeBasis(X,Y,Z).setPosition(h.w);G[i].show(a.multiplyMatrices(camM,A),h.pose,h.torch);
-      // sleeve: from its place on the body to between this elbow and this wrist
-      const e0=X.set(EL.x*s,EL.y,EL.z),w0=new T.Vector3(WR.x*s,WR.y,WR.z),d0=e0.clone().sub(w0).normalize(),d1=h.e.clone().sub(h.w).normalize(),z1=Z.clone();z1.addScaledVector(d1,-z1.dot(d1)).normalize();const z0=new T.Vector3(0,0,1);z0.addScaledVector(d0,-z0.dot(d0)).normalize();
-      a.makeBasis(new T.Vector3().crossVectors(d0,z0),d0,z0).setPosition(w0).invert();b.makeBasis(new T.Vector3().crossVectors(d1,z1),d1,z1).setPosition(h.w);B[i?6:4].multiplyMatrices(b,a);B[i?5:3].copy(B[i?6:4])})};return m};
+    m.show=(M,pose,torch)=>{const g=HG[side][pose];if(m.geometry!==g)m.geometry=g;m.material.uniforms.uModel.value.copy(M);t.visible=!!torch;if(torch)t.material.uniforms.uModel.value.copy(M).multiply(t2.makeTranslation(side*.052,-.084,.004))};return m};
   const tm=one(),t2=one(),te=new T.Euler();
   // dust in the light
   const dustN=420,dg=new T.BufferGeometry(),dp=new Float32Array(dustN*3).map(()=>Math.random());dg.setAttribute('position',new T.BufferAttribute(dp,3));
@@ -286,7 +279,7 @@ export async function makeWorld(canvas,blobs,light){
     swap(fog,1/fog.width,0,fog2);swap(fog2,0,1/fog.height,fog);swap(main,1.6/b1.width,0,b1,1.1);swap(b1,0,1.6/b1.height,b2);swap(b2,3/b1.width,0,b1);swap(b1,0,3/b1.height,b2);
     const u=mOut.uniforms;u.uI.value=main.texture;u.uF.value=fog.texture;u.uBl.value=b2.texture;u.uR.value.set(W,H);pass(mOut,null);
   }
-  return{T,U,cam,setMap,gate:gateMesh,turnRides,get lit(){return lit},bring:id=>bring(id).catch(()=>{}),puff:(i,x,y,z,w,R)=>{const u=mFog.uniforms;u.uPuff.value[i].set(x,y,z,w);u.uPuffR.value[i]=R||1},feet:(i,x,z,k,y=0)=>U.uFeet.value[i].set(x,z,k,y),scene,out:mOut.uniforms,fog:mFog.uniforms.uFog,draw,body,arms:ownArms,V3:T.Vector3,door:doorMesh,mover,lid:lidMesh,prop:pmesh,chain:()=>add(chainG,plain([.12,.11,.10],.6)),
+  return{T,U,cam,setMap,gate:gateMesh,turnRides,get lit(){return lit},bring:id=>bring(id).catch(()=>{}),puff:(i,x,y,z,w,R)=>{const u=mFog.uniforms;u.uPuff.value[i].set(x,y,z,w);u.uPuffR.value[i]=R||1},feet:(i,x,z,k,y=0)=>U.uFeet.value[i].set(x,z,k,y),scene,out:mOut.uniforms,fog:mFog.uniforms.uFog,draw,body,V3:T.Vector3,door:doorMesh,mover,lid:lidMesh,prop:pmesh,chain:()=>add(chainG,plain([.12,.11,.10],.6)),
     set scale(v){scale=v},get scale(){return scale},compile:()=>{size();ren.compile(scene,cam)},dispose:()=>{scene.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.()});ren.dispose();ren.forceContextLoss()}};
 }
 /** Where every joint goes for someone moving like this. */

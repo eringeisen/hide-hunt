@@ -1,8 +1,8 @@
 {
- "version": "0.7.0",
+ "version": "0.7.1",
  "shell": 1,
  "repo": "eringeisen/hide-hunt",
- "notes": "Eight new maps: The Plant, The Hospital, The School, The Subway, The Mall, The Ship, The Airport and The Carnival. Each one has its own twist.",
+ "notes": "Everyone wears heavy work gloves now, with proper fists when they run. Your own hands are out of your view.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -69,12 +69,12 @@
    "sha256": "04216896652781e29965a3f5ccc7f95db3029de0300125782f4451071ac87f70"
   },
   "js/game/play.js": {
-   "size": 33217,
-   "sha256": "0cb7c3e123de70ac128726a1930fb0c0585b39b39261ab4dbcea32452fa4b23e"
+   "size": 30138,
+   "sha256": "c2c965a2e333628dba2b6a9ba1feef457f03c15bc6ee97889ed5ef3c24bda726"
   },
   "js/game/render.js": {
-   "size": 46239,
-   "sha256": "2b05c58d34919eec195ae67788566b484d46ef507975afd19bbd7595a75c99ae"
+   "size": 45488,
+   "sha256": "b1bc5660f85526af77de460e84e7f960b9a178aefb230664ce972a59d29c8050"
   },
   "js/game/school.js": {
    "size": 17068,
@@ -253,8 +253,8 @@
    "sha256": "09b36195d49bbad168a9c10cf8a68ef24524b4ea77ad8560c856f083106c2049"
   },
   "media/world/gloves.json": {
-   "size": 548946,
-   "sha256": "58e1a35597fa4efa7fbec96173d437b26e5cdf68ed8a8f37d0c10032be79a800"
+   "size": 541541,
+   "sha256": "4f901187d2d7deb532e9f1d46ea9092682808c3caefcb49280aebd2a410d1d42"
   },
   "media/world/heights.webp": {
    "size": 170042,
@@ -345,16 +345,16 @@
    "sha256": "07bf123fc693e577dde2e5e78243033cfabfc6da72478d6d7560e62fdaadd445"
   },
   "media/world/subway-light-dir.webp": {
-   "size": 751976,
-   "sha256": "e378552c3092f3df15e02b5ef9619bb9e1253c4f4217331f1803a35a90df2280"
+   "size": 737416,
+   "sha256": "d555db02e2e5f7815913881855e8c8c102556cdd4da1460a9830ffbee767243c"
   },
   "media/world/subway-light-open.webp": {
-   "size": 173628,
-   "sha256": "3e8267e3b57896dda6bda3e2b38cd160f7dd76f0693e5823e0d3948bccca6aa8"
+   "size": 173344,
+   "sha256": "08a31cd0cff45aa3a633528fecea3851fa8f1b5ec8f8e74478a280f364d0dcd0"
   },
   "media/world/subway-light.webp": {
-   "size": 448814,
-   "sha256": "27c2025a58f35d6857228412c7032a967e83f5352b4cce6b210d0ca14974e5f0"
+   "size": 432832,
+   "sha256": "4325e19876a49ff8b144ac57df6a32556b47d1c8e39f24f799208f616f0fc1c9"
   },
   "media/world/suit-green.webp": {
    "size": 104074,
