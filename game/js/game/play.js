@@ -60,7 +60,7 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
     }else if(e.t==='end'){
       st.over=true;st.endAt=game.time;st.alarm=1;chirp(0,true);const win=e.ids.includes(me.id);
       if(e.found){fx?.say('over',.6,2.2);say('Everyone found',win?'You win the round.':e.names[0]+' wins the round.','hunt',5,true)}else if(e.names.length===1){fx?.say('final',.65,2.2);say('Final survivor',win?name+'. That’s you.':e.names[0],'hide',5,true)}else{fx?.say('over',.6,2.2);say('Time’s up',(win?'You survived with ':'Still hidden: ')+e.names.filter(n=>!win||n!==name).join(', '),'hide',5,true)}
-      say('Round complete','Preparing the next operation.','',3.5);
+      w.bring(e.next);say('Round complete',NAMES[e.next]?'Next: '+NAMES[e.next]+'.':'','',4);
     }else if(e.t==='risk'&&e.id===me.id)[0,()=>note('The lights flicker. You’ve been here a while.'),()=>note('The building is giving you away. Move soon.'),()=>note('They know which area to search. Get out.')][e.stage]?.();
     else if(e.t==='fresh'&&e.id===me.id)note('New ground. The trail behind you is cold.',2.5);
     else if(e.t==='flicker')st.flick={...e,until:game.time+2.6};

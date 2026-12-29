@@ -1,8 +1,8 @@
 {
- "version": "0.7.1",
+ "version": "0.7.2",
  "shell": 1,
  "repo": "eringeisen/hide-hunt",
- "notes": "Everyone wears heavy work gloves now, with proper fists when they run. Your own hands are out of your view.",
+ "notes": "The map changes after every game. All ten get a turn before any repeats, and the next one is announced when a game ends. You still choose the first.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -69,8 +69,8 @@
    "sha256": "04216896652781e29965a3f5ccc7f95db3029de0300125782f4451071ac87f70"
   },
   "js/game/play.js": {
-   "size": 30138,
-   "sha256": "c2c965a2e333628dba2b6a9ba1feef457f03c15bc6ee97889ed5ef3c24bda726"
+   "size": 30164,
+   "sha256": "cd5f88042c74cbaeeac816538acc389ce126f15858cf6940db9699e159241fbb"
   },
   "js/game/render.js": {
    "size": 45488,
@@ -89,8 +89,8 @@
    "sha256": "561b82259fa515df420e993f9e250e841a22d2fe7c58027db972a640c0949d57"
   },
   "js/game/sim.js": {
-   "size": 45696,
-   "sha256": "2bf5f785b4303cd112d0668ee27367c283a10e1e67e31ffda24b0ad46b55ad28"
+   "size": 46080,
+   "sha256": "b32cdcc2f04f25b6f3d7e15b5aca10dbe83c8d37e5a882564ef7051c083d4d89"
   },
   "js/game/sounds.js": {
    "size": 5476,
@@ -117,8 +117,8 @@
    "sha256": "a602ad5083f44a6112a2dd1f251c62ccf88967c7f2d3a27efbb4519d52f45e10"
   },
   "js/pick.js": {
-   "size": 931,
-   "sha256": "3472cb2b24de0d93a320d3fbd1f56ed7a07d9bc53972cad28779bf7a05a58f43"
+   "size": 982,
+   "sha256": "d96fba2bc0762eef8475a6e2f6b5f980827c81b27d4c966da05133157e293aed"
   },
   "js/sound.js": {
    "size": 5931,

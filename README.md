@@ -26,7 +26,7 @@ The app isn't signed, so a copy downloaded through a web browser shows a securit
 
 **Together on one Wi-Fi:** one person presses **Play with others**, picks **Just us** or **Us and computer players**, then **Start a game here**. Everyone else sees that game in their own app, or opens the address on the host's screen in Chrome, Edge or Safari on a computer.
 
-**Maps:** The Warehouse, The Street, The Plant, The Hospital, The School, The Subway, The Mall, The Ship, The Airport and The Carnival. Pick one on the title screen, or **Random** for a different one every round.
+**Maps:** The Warehouse, The Street, The Plant, The Hospital, The School, The Subway, The Mall, The Ship, The Airport and The Carnival. Pick the first one on the title screen, or leave it on **Random**. Every game after that moves to a different map, and all ten get a turn before any repeats.
 
 **Online:** the code is ready but needs a server running somewhere first, see `server/README.md`. Its address goes in `game/online.json`. Until then the app offers practice and same Wi-Fi games.
 

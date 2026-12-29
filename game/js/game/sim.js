@@ -69,7 +69,7 @@ export const flood=(x,z,y=0)=>{const on=new Set([near(x,z,y)]),q=[...on];while(q
 const BIG=1e3;
 export class Game{
   constructor({random=Math.random,only=false,map='warehouse'}={}){
-    this.choice=map==='random'||MAPS[map]?map:'random';this.map='';this.rnd=random;this.only=only;this.goal=1;   // only: nobody but real people. Empty seats sit out as team 'out'
+    this.choice=map==='random'||MAPS[map]?map:'random';this.map='';this.next='';this.bag=[];this.rnd=random;this.only=only;this.goal=1;   // only: nobody but real people. Empty seats sit out as team 'out'
     this.slack=0;this.time=0;this.round=0;this.ev=[];this.gone=new Map();
     const names=[...BOTS].sort(()=>random()-.5);
     this.bodies=Array.from({length:RULES.seats},(_,id)=>({id,bot:names[id],name:names[id],key:null,x:0,z:0,yaw:0,pitch:0,sp:0,y:0,vy:0,in:{},skill:.7+random()*.4}));
@@ -97,7 +97,8 @@ export class Game{
 
   // ---------- rounds ----------
   newRound(){
-    const ids=Object.keys(MAPS),next=this.choice!=='random'?this.choice:this.map&&ids.length>1?ids.filter(k=>k!==this.map)[Math.floor(this.rnd()*(ids.length-1))]:ids[Math.floor(this.rnd()*ids.length)];if(next!==this.map)this.setMap(next);else this.here();
+    // a new game is always somewhere else. Only a game that was still waiting for people starts where they are
+    const next=!this.map?(this.choice==='random'?this.nextMap():this.choice):this.phase==='wait'?this.map:this.next||this.nextMap();this.next='';this.bag=this.bag.filter(k=>k!==next);if(next!==this.map)this.setMap(next);else this.here();
     const wait=this.only&&this.people.length<2;if(!wait)this.round++;this.phase=wait?'wait':'hide';this.left=wait?0:RULES.hide;this.goal=1;this.winner=null;this.event=null;this.nextEvent=(MAP.beat?.first??35)+this.rnd()*20;this.nextCall=0;this.gone.clear();
     const B=this.only?this.people:this.bodies,last=B.filter(b=>b.started),pool=B.filter(b=>!b.started),h=wait?null:(pool.length?pool:B)[Math.floor(this.rnd()*(pool.length?pool.length:B.length))];last.forEach(b=>b.started=pool.length?b.started:false);if(h)h.started=true;
     const at=[...START.hide].sort(()=>this.rnd()-.5);let k=0;
@@ -105,9 +106,11 @@ export class Game{
     this.loose();for(const d of this.doors){d.v=d.to=0;d.at=-99}for(const l of this.lids){l.v=l.to=0;l.been=false}
     for(const g of this.gates){g.v=g.to=0;g.rate=1}for(const m of this.movers){const o=MOVERS[m.id];m.x=o.x;m.z=o.z;m.slid=m.v=0}this.seenSpots=new Map();this.emit('round',{n:this.round,wait,map:this.map});
   }
+  /** Which map comes next. Every map gets its turn before any comes round again. */
+  nextMap(){if(!this.bag.length)this.bag=Object.keys(MAPS).filter(k=>k!==this.map);return this.bag[Math.floor(this.rnd()*this.bag.length)]}
   startHunt(){this.goal=this.hiders.length>1?1:0;this.phase='hunt';this.left=RULES.hunt;this.emit('hunt')}
   /** list: who won. found: the last hider was caught, so the win belongs to the hunt. */
-  finish(list,found=false){this.phase='end';this.left=RULES.end;this.winner=list;this.emit('end',{names:list.map(b=>b.name),ids:list.map(b=>b.id),found})}
+  finish(list,found=false){this.phase='end';this.left=RULES.end;this.winner=list;this.next=this.nextMap();this.emit('end',{next:this.next,names:list.map(b=>b.name),ids:list.map(b=>b.id),found})}
   /** The only way anybody changes team during a round. */
   catchBody(b,by){
     this.here();    if(this.phase!=='hunt'||b.team!=='hide'||by.team!=='hunt'||this.time<b.safe)return false;
