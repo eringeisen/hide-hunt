@@ -20,7 +20,7 @@ function choose(){
 }
 
 // ---------- files ----------
-const TYPE={html:'text/html; charset=utf-8',js:'text/javascript',json:'application/json',webp:'image/webp',mp4:'video/mp4',mp3:'audio/mpeg',woff2:'font/woff2'};
+const TYPE={html:'text/html; charset=utf-8',js:'text/javascript',json:'application/json',webp:'image/webp',mp4:'video/mp4',mp3:'audio/mpeg',woff2:'font/woff2',txt:'text/plain; charset=utf-8'};
 const CSP="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; connect-src 'self' ws: wss: https: http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 const serve=guest=>(q,s)=>{
   const host=(q.headers.host||'').replace(/:\d+$/,'');                    // only answer to addresses, so other websites can't reach in
@@ -76,12 +76,12 @@ async function update(){
   if((m.shell||1)>SHELL){shell.openExternal(`https://github.com/${info.repo}/releases/latest`);return{state:'shell',version:m.version}}
   const list=Object.entries(m.files),total=list.reduce((a,[,f])=>a+f.size,0);if(list.length>2000||total>6e8)throw Error('the update is damaged');
   const dir=path.join(store(),m.version),tmp=dir+'.part';fs.rmSync(tmp,{recursive:true,force:true});let done=0;
-  const have=info.files||{};let next=0;const work=async()=>{while(next<list.length){const[p,f]=list[next++];
+  const have=info.files||{};let next=0,off=false;const work=async()=>{try{while(!off&&next<list.length){const[p,f]=list[next++];
     if(!/^[\w-][\w.\/-]*$/.test(p)||p.includes('..')||!TYPE[path.extname(p).slice(1)])throw Error('the update is damaged');
     const to=path.join(tmp,p);fs.mkdirSync(path.dirname(to),{recursive:true});let b=null;const ok=b=>b&&b.length===f.size&&crypto.createHash('sha256').update(b).digest('hex')===f.sha256;
     if(have[p]?.sha256===f.sha256)try{b=fs.readFileSync(path.join(root,p))}catch{}
-    if(!ok(b))b=Buffer.from(await(await get(base+'/'+p.split('/').map(encodeURIComponent).join('/'))).arrayBuffer());if(!ok(b))throw Error('a file arrived damaged, try again');
-    fs.writeFileSync(to,b);done+=f.size;win?.webContents.send('progress',done/total)}};
+    for(let n=0;!ok(b);n++)try{b=Buffer.from(await(await get(base+'/'+p.split('/').map(encodeURIComponent).join('/'))).arrayBuffer());if(!ok(b))throw Error('a file arrived damaged, try again')}catch(e){if(n>2||off)throw e;await new Promise(r=>setTimeout(r,800*(n+1)))}      // one dropped connection shouldn't cost the whole update
+    fs.writeFileSync(to,b);done+=f.size;if(!off)win?.webContents.send('progress',done/total)}}catch(e){off=true;throw e}};
   await Promise.all([work(),work(),work(),work()]);fs.writeFileSync(path.join(tmp,'version.json'),JSON.stringify(m));fs.rmSync(dir,{recursive:true,force:true});fs.renameSync(tmp,dir);
   fs.writeFileSync(mark(),JSON.stringify({version:m.version,tries:0}));const keep=info.version;
   setTimeout(()=>{closeLan();choose();win?.loadURL(origin+'/');for(const d of fs.readdirSync(store()))if(/^\d/.test(d)&&d!==m.version&&d!==keep)fs.rmSync(path.join(store(),d),{recursive:true,force:true})},1600);

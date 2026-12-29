@@ -1,8 +1,8 @@
 {
- "version": "0.7.2",
+ "version": "0.7.3",
  "shell": 1,
  "repo": "eringeisen/hide-hunt",
- "notes": "The map changes after every game. All ten get a turn before any repeats, and the next one is announced when a game ends. You still choose the first.",
+ "notes": "Fixes the update button. The map now changes after every game, and everyone wears heavy gloves.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -129,8 +129,8 @@
    "sha256": "f975ac2c928f65a77c2d7e5f02dfd8b943e488afb4da4fe6a3bd4724f7a60d2a"
   },
   "js/updates.js": {
-   "size": 1147,
-   "sha256": "8b3ebedd44ae741321641d7d1782c646371c434b58283df9a0e32ad635d331c6"
+   "size": 1232,
+   "sha256": "836d5b4d4abecbe76ac713d3d1108743598141ffe6148eb1fc1a7ab65c21d455"
   },
   "js/vendor/three.module.min.js": {
    "size": 691648,
@@ -151,10 +151,6 @@
   "media/plant.webp": {
    "size": 260032,
    "sha256": "cc8cb5feb5226dab6d069ff8403fcc8ef2ed1a0db18c9623ffa3a34e5db87177"
-  },
-  "media/sfx/CREDITS.txt": {
-   "size": 594,
-   "sha256": "e05e04c1023b19aa493da8b221848e257ed17ea302f0477502614ee7ec8cedb5"
   },
   "media/sfx/set.mp3": {
    "size": 3817057,
