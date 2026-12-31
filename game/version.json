@@ -1,8 +1,8 @@
 {
- "version": "0.7.3",
+ "version": "0.8.0",
  "shell": 1,
  "repo": "eringeisen/hide-hunt",
- "notes": "Fixes the update button. The map now changes after every game, and everyone wears heavy gloves.",
+ "notes": "Real recorded movement: walking, running, stopping, turning, dodge rolls, jumps, hard landings, and hiding with your back to a wall.",
  "files": {
   "fonts/barlow-condensed-latin-500-normal.woff2": {
    "size": 21292,
@@ -23,6 +23,10 @@
   "js/accounts.js": {
    "size": 5106,
    "sha256": "86366d1d09566e369da8dcc3b1a8eb4b842523ad5c8705e08071f5b788832d84"
+  },
+  "js/game/act.js": {
+   "size": 6570,
+   "sha256": "30a6a618b333e8eb45b2c97817915f2c356fc4d2e9a4f3cec12de695f831867b"
   },
   "js/game/airport.js": {
    "size": 25280,
@@ -57,24 +61,28 @@
    "sha256": "59cbaf60930ad75c1a0456d6f66c21db21d0726b2d27f60e19a6143b983941f5"
   },
   "js/game/match.js": {
-   "size": 6049,
-   "sha256": "184bfb1c906c2cb5fd8000f90bb57bacc7a2fc229b10c4495c57dd2135da4503"
+   "size": 6069,
+   "sha256": "cf603d8aac7fa42f67c92e353d4b29659047cdb9d22d6739f164ea472f86c5db"
+  },
+  "js/game/moves.js": {
+   "size": 90706,
+   "sha256": "92bee8e556331089072c4c0f0cdefdfb1dcb75247801195f8538534f8b9851c8"
   },
   "js/game/net.js": {
-   "size": 8353,
-   "sha256": "6346d38044337e2cdf6d794c788a4d907d388c50c03d1cd8c7c7509f72a6799e"
+   "size": 8450,
+   "sha256": "86e48995392006dc37494c56b4e7634e73679e0cf33cafb7aa2bb6921949717b"
   },
   "js/game/plant.js": {
    "size": 14047,
    "sha256": "04216896652781e29965a3f5ccc7f95db3029de0300125782f4451071ac87f70"
   },
   "js/game/play.js": {
-   "size": 30164,
-   "sha256": "cd5f88042c74cbaeeac816538acc389ce126f15858cf6940db9699e159241fbb"
+   "size": 30042,
+   "sha256": "49fda2b407f95b81f5e9a5c0116396b3a0b2d352de5bde8369d7ef0508bd95d7"
   },
   "js/game/render.js": {
-   "size": 45488,
-   "sha256": "b1bc5660f85526af77de460e84e7f960b9a178aefb230664ce972a59d29c8050"
+   "size": 45582,
+   "sha256": "85beb1b3a278e5f63d9886e6bc300e072de5b43d860ff2022a4ec56b070a5645"
   },
   "js/game/school.js": {
    "size": 17068,

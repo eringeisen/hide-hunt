@@ -2,6 +2,7 @@
 import{Game,RULES,SPOTS,ray,NAMES}from'./sim.js';
 import{MAPS}from'./maps.js';
 import{gait}from'./render.js';
+import{act}from'./act.js';
 import{makeSounds}from'./sounds.js';
 import{action,label,ACTIONS}from'./keys.js';
 const $=i=>document.getElementById(i),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),lerp=(a,b,k)=>a+(b-a)*k,hyp=Math.hypot,ease=v=>v*v*(3-2*v);
@@ -142,9 +143,9 @@ export async function startGame({world:w,voices,sound,name,onLeave,net,address,m
     const lean=game.tilt;U.uTilt.value=lean;
     U.uFlick.value.set(fl?.x||0,fl?.z||0,fl?.s||1,fl&&t<fl.until?.35+.6*(Math.sin(t*41)*Math.sin(t*17)>0?1:0):0);
     // everybody else
-    game.bodies.forEach((b,i)=>{const v=bodies[i],m=v.m,x=lerp(b.px,b.x,a),z=lerp(b.pz,b.z,a);v.sp=lerp(v.sp,b.sp,1-Math.exp(-dt*10));v.cr=lerp(v.cr,b.crouch?1:0,1-Math.exp(-dt*9));v.yaw=angle(v.yaw,b.yaw,1-Math.exp(-dt*14));v.ph+=v.sp*dt*(b.crouch?4.6:v.sp>3.4?2.15:3.6);
-      m.visible=b.team!=='out'&&b.spot==null&&(b!==me||st.over);v.y=Math.abs((v.y??0)-(b.y||0))>.6?b.y||0:lerp(v.y??0,b.y||0,1-Math.exp(-dt*(Math.abs(b.vy||0)>.1?60:16)));const u=m.material.uniforms;{v.pr=lerp(v.pr||0,b.prone&&!(b.slide>0)?1:0,1-Math.exp(-dt*8));v.sl=lerp(v.sl||0,b.slide>0?1:0,1-Math.exp(-dt*14));v.go=lerp(v.go||0,b.go?1:0,1-Math.exp(-dt*12));const M=u.uModel.value;M.makeRotationY(v.yaw);const A=v.pr*1.46-v.sl*.95+v.go*.35,k=v.pr*.9-v.sl*.55;M.multiply(rot.makeRotationX(A));M.setPosition(x-Math.sin(v.yaw)*k,v.y+v.pr*.09+v.sl*.16,z-Math.cos(v.yaw)*k)}u.uWipe.value=b.team==='hide'?-.2:b.caughtAt?lerp(-.2,2.1,clamp((t-b.caughtAt)/1.1)):2.2;
-      v.air=lerp(v.air||0,(b.y||0)>(b.floor||0)+.06?1:0,1-Math.exp(-dt*12));const g=gait(v.ph,v.sp*(1-v.air),Math.max(v.cr*(1-v.pr)*(1-v.sl),v.air*.4,v.go*.7),t,{nod:v.pr*-.8+v.sl*.5,prone:v.pr>.01?v.pr:0,seed:i*2,reach:b.team==='hunt'&&hunt?.9:0,turn:b.sp<.2?Math.sin(t*.6+i*3)*.45:0});m.grip=b.team==='hunt'&&hunt;m.fist=v.sp>2.6;m.pose(g.rot,g.root);w.feet(i,x,z,m.visible?1:0,b.y||0)});
+    game.bodies.forEach((b,i)=>{const v=bodies[i],m=v.m,x=lerp(b.px,b.x,a),z=lerp(b.pz,b.z,a);v.sp=lerp(v.sp,b.sp,1-Math.exp(-dt*10));v.cr=lerp(v.cr,b.crouch?1:0,1-Math.exp(-dt*9));
+      m.visible=b.team!=='out'&&b.spot==null&&(b!==me||st.over);v.y=Math.abs((v.y??0)-(b.y||0))>.6?b.y||0:lerp(v.y??0,b.y||0,1-Math.exp(-dt*(Math.abs(b.vy||0)>.1?60:16)));const u=m.material.uniforms;{v.pr=lerp(v.pr||0,b.prone&&!(b.slide>0)?1:0,1-Math.exp(-dt*8));v.sl=lerp(v.sl||0,b.slide>0?1:0,1-Math.exp(-dt*14));v.go=lerp(v.go||0,b.go?1:0,1-Math.exp(-dt*12));v.air=lerp(v.air||0,(b.y||0)>(b.floor||0)+.06?1:0,1-Math.exp(-dt*12));v.look=act(v,b,x,z,st.paused&&!shared?0:dt,t,{doors:game.doors,seed:i*2,reach:b.team==='hunt'&&hunt?.9:0});const M=u.uModel.value;M.makeRotationY(v.look.face);const A=v.pr*1.46-v.sl*.95+v.go*.35,k=v.pr*.9-v.sl*.55;M.multiply(rot.makeRotationX(A));M.setPosition(x+v.look.dx-Math.sin(v.yaw)*k,v.y+v.pr*.09+v.sl*.16,z+v.look.dz-Math.cos(v.yaw)*k)}u.uWipe.value=b.team==='hide'?-.2:b.caughtAt?lerp(-.2,2.1,clamp((t-b.caughtAt)/1.1)):2.2;
+      const g=v.look.pose;m.grip=b.team==='hunt'&&hunt;m.fist=v.sp>2.6;m.pose(g.rot,g.root);w.feet(i,x,z,m.visible?1:0,b.y||0)});
     game.doors.forEach((d,i)=>{const o=ease(d.v)*1.62,m=doors[i].material.uniforms.uModel.value;d.axis==='x'?m.makeRotationY(o).setPosition(d.x,d.y,d.z-.545):m.makeRotationY(-o).setPosition(d.x-.545,d.y,d.z)});
     game.movers.forEach((m,i)=>{const v=heavy[i],k=Math.hypot(m.x-v.px,m.z-v.pz)>1.5?1:1-Math.exp(-dt*(shared?16:30));v.px=lerp(v.px,m.x,k);v.pz=lerp(v.pz,m.z,k);v.material.uniforms.uModel.value.makeTranslation(v.px,m.y,v.pz)});
     lids.forEach((l,i)=>l?.set(game.lids[i].v));

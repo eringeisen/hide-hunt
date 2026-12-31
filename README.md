@@ -54,3 +54,7 @@ Only a change inside `app` needs new downloads: raise `shell` in `game/version.j
 ## Sounds
 
 Footsteps, doors and lockers are real recordings, mixed by `tools/sounds.py`. Who recorded them is in `game/media/sfx/CREDITS.txt`.
+
+## Movement
+
+How survivors move comes from Mixamo recordings, fitted to our own skeleton in `game/js/game/moves.js`. `game/js/game/act.js` decides which one plays. It only changes how people look, never the rules.
